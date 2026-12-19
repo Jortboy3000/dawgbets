@@ -47,6 +47,8 @@ func main() {
 		run(collect(os.Args[2:]))
 	case "collected":
 		run(collected(os.Args[2:]))
+	case "pf":
+		run(pfCommand(os.Args[2:]))
 	case "moves":
 		run(moves(os.Args[2:]))
 	default:
@@ -70,7 +72,8 @@ commands:
   scope      how many races there are, and how much money is matched in them
   moves      read Betfair historical stream files: prices before the jump
   collect    save runner details and prices for upcoming races from the Betfair API
-  collected  turn what collect saved into data/collected.csv, one row per runner`)
+  collected  turn what collect saved into data/collected.csv, one row per runner
+  pf         Punting Form results: check, download, match (needs PF_API_KEY)`)
 }
 
 func run(err error) {

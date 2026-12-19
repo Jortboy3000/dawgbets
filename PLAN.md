@@ -314,6 +314,13 @@ Same method as the Kash test: fit on races before June 2025, test on June 2025 t
 - `dawg collected` reads those files back and writes `data/collected.csv`, one row per runner with details, prices at each mark, result and BSP, plus a summary of what was caught. Tested by collecting from the fake Betfair, then reading the files back.
 - With the free delayed key, prices lag by up to 3 minutes and there's no matched volume. Betfair may also add a delay to a live key that reads data without betting.
 
+### Punting Form downloader built (`dawg pf`, Phase 4 step B)
+- `dawg pf check` asks for one past day's meetings and one meeting's results, and says plainly whether past results are available. That is the day-one go/stop check.
+- `dawg pf download` saves every day's meetings list and every Australian and NZ meeting's results (barrier trials skipped) as the raw replies, one request a second. It can be stopped and started again: files already saved are skipped, and meetings without results yet are tried again next time.
+- `dawg pf match` links Punting Form runners to Betfair runners by date, race number and horse name (track names differ between the two), and reports the match rate by state. Go/stop: 97% or more.
+- The API key is read from the PF_API_KEY environment variable and never printed, saved or shown in errors.
+- Tested against a fake server built from Punting Form's published docs. **Not yet run against the real API.** Two things are guesses: the field names for distance and class in results (both likely names are read), and whether past dates work at all (that's what `check` is for).
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs form data: see "Next data: the plan".

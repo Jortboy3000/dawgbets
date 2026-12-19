@@ -172,6 +172,48 @@ also prints how many races were caught at each time and how often each
 detail is filled in. Unreadable lines (say, the PC shut down mid-write) are
 counted and skipped.
 
+## Punting Form results (run on your PC, once you've paid for a month)
+
+`dawg pf` downloads Punting Form's race results (finishing position, margin,
+barrier, weight, jockey, trainer, in-running positions, starting price, track
+condition, distance, class) and links them to the Betfair runners. Punting
+Form's API can't be reached from the cloud, so this runs on your PC.
+
+**1. Save your API key** (from your Punting Form account page), then open a new
+PowerShell window:
+
+```powershell
+setx PF_API_KEY "your-key"
+```
+
+**2. Check that past days work.** This is the day-one test: if Punting Form
+only gives upcoming meetings, cancel the subscription and we stop here.
+
+```powershell
+.\dawg.exe pf check -date 2021-03-06
+```
+
+It prints the meetings it found, one meeting's results, and a RESULT line.
+
+**3. Download everything** (thousands of requests, one a second, so it takes
+hours; stop it with Ctrl+C and run it again to carry on where it left off):
+
+```powershell
+.\dawg.exe pf download -from 2021-01-01
+```
+
+Replies are saved unchanged in `data/pf/meetings/` and `data/pf/results/`.
+
+**4. Check the match with Betfair:**
+
+```powershell
+.\dawg.exe pf match
+```
+
+It shows, by state, how many Betfair runners have a Punting Form result
+(matched by date, race number and horse name), the tracks with the most misses
+and some examples. The go/stop check is 97% or more. Paste the output back.
+
 ## Layout
 
 | Folder | What it does |
@@ -183,6 +225,7 @@ counted and skipped.
 | `internal/betfair/` | Reads Betfair's monthly price files |
 | `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
 | `internal/bfapi/` | Betfair API client: log in, keep the session alive, read markets (never bets) |
+| `internal/pf/` | Punting Form API client: meetings lists and results (never prints the key) |
 | `internal/logbook/` | The files `dawg collect` writes, and reading them back into races |
 | `internal/stream/` | Reads Betfair's historical stream files (.tar, .bz2) |
 | `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |

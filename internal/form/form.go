@@ -1,9 +1,15 @@
 // Package form builds each horse's form from its earlier runs in the Betfair
 // price files, and turns it into the numbers ("features") the model uses.
 //
-// Betfair gives a horse the same selection id in every race, so its runs can
-// be lined up in date order. Every feature for a race is worked out only
-// from races before it: the model never sees the future.
+// Horses are matched by name, not by Betfair's selection id: in these files
+// the same horse usually gets a different selection id in each race.
+// Racing Australia keeps registered names unique, so a name names one horse
+// at a time. Australian and NZ horses are kept apart (a name can exist in
+// both), and a horse's history starts over after more than two years without
+// a run, since names can be reused once a horse retires.
+//
+// Every feature for a race is worked out only from races before it: the
+// model never sees the future.
 //
 // What's missing compared with full form data: barrier, jockey, trainer,
 // track condition, finishing position beyond the placings, sectional times,
@@ -12,6 +18,7 @@ package form
 
 import (
 	"math"
+	"strings"
 	"time"
 
 	"github.com/Jortboy3000/dawgbets/internal/model"
@@ -36,6 +43,27 @@ var Names = []string{
 	"track_before",    // has run at this track before
 	"track_won",       // has won at this track before
 	"saddlecloth",     // ln(saddlecloth number): low numbers carry more weight in handicaps
+}
+
+// YesNo gives plain wording for the features that are either 0 or 1:
+// [0] when the horse doesn't have it, [1] when it does.
+var YesNo = map[string][2]string{
+	"first_start":  {"has earlier runs in our data", "no earlier run in our data"},
+	"long_break":   {"not coming off a long break", "more than 90 days since last run"},
+	"last_won":     {"didn't win last start", "won last start"},
+	"last_placed":  {"didn't place last start", "placed last start"},
+	"close_call":   {"no near-miss last start", "lost last start after trading 2.0 or shorter in the race"},
+	"track_before": {"hasn't run at this track", "has run at this track"},
+	"track_won":    {"hasn't won at this track", "has won at this track"},
+}
+
+// HistoryFeatures are the features that come from earlier runs: for a first
+// starter they're placeholders, and only their combined effect means anything.
+var HistoryFeatures = map[string]bool{
+	"first_start": true, "days_since": true, "long_break": true, "runs": true,
+	"last_won": true, "last_placed": true, "close_call": true, "last_low_price": true,
+	"last_mkt_chance": true, "avg_mkt_chance": true, "beat_market": true,
+	"place_rate": true, "distance_change": true, "track_before": true, "track_won": true,
 }
 
 // Describe gives the meaning of each feature, for explain output.
@@ -76,6 +104,7 @@ type horse struct {
 func Build(races []store.Race) [][][]float64 {
 	horses := map[string]*horse{}
 	out := make([][][]float64, len(races))
+	const resetDays = 730
 	for ri, r := range races {
 		day, _ := time.Parse("2006-01-02", r.Date)
 
@@ -83,7 +112,10 @@ func Build(races []store.Race) [][][]float64 {
 		feats := make([][]float64, len(r.Runners))
 		for i, x := range r.Runners {
 			f := make([]float64, len(Names))
-			h := horses[x.SelectionID]
+			h := horses[Key(r, x.Name)]
+			if h != nil && day.Sub(h.lastDate).Hours()/24 > resetDays {
+				h = nil // probably a different horse with a reused name
+			}
 			if h == nil || h.runs == 0 {
 				f[0] = 1
 			} else {
@@ -141,10 +173,11 @@ func Build(races []store.Race) [][][]float64 {
 			fair = model.FairChances(bsp)
 		}
 		for i, x := range r.Runners {
-			h := horses[x.SelectionID]
-			if h == nil {
+			key := Key(r, x.Name)
+			h := horses[key]
+			if h == nil || day.Sub(h.lastDate).Hours()/24 > resetDays {
 				h = &horse{trackRuns: map[string]int{}, trackWins: map[string]int{}}
-				horses[x.SelectionID] = h
+				horses[key] = h
 			}
 			h.runs++
 			if x.Won {
@@ -172,6 +205,16 @@ func Build(races []store.Race) [][][]float64 {
 		}
 	}
 	return out
+}
+
+// Key identifies a horse across races: its name in capitals with spaces
+// tidied, plus NZ for New Zealand races and AU for the rest.
+func Key(r store.Race, name string) string {
+	region := "AU"
+	if r.State == "NZ" {
+		region = "NZ"
+	}
+	return region + "|" + strings.Join(strings.Fields(strings.ToUpper(name)), " ")
 }
 
 func b2f(b bool) float64 {

@@ -22,12 +22,13 @@ func idx(name string) int {
 func TestBuildUsesOnlyEarlierRaces(t *testing.T) {
 	races := []store.Race{
 		{Date: "2025-01-01", Track: "Randwick", Distance: 1200, Runners: []betfair.Runner{
-			{SelectionID: "A", TabNumber: 1, BSP: 2.0, Won: false, Placed: true, InMin: 1.5},
-			{SelectionID: "B", TabNumber: 2, BSP: 2.0, Won: true, Placed: true, InMin: 1.01},
+			{SelectionID: "A1", Name: "Alpha", TabNumber: 1, BSP: 2.0, Won: false, Placed: true, InMin: 1.5},
+			{SelectionID: "B1", Name: "Bravo", TabNumber: 2, BSP: 2.0, Won: true, Placed: true, InMin: 1.01},
 		}},
 		{Date: "2025-01-31", Track: "Randwick", Distance: 1400, Runners: []betfair.Runner{
-			{SelectionID: "A", TabNumber: 4, BSP: 3.0, Won: true},
-			{SelectionID: "C", TabNumber: 2, BSP: 1.5},
+			// Same horse, new selection id (as Betfair does), name in other case.
+			{SelectionID: "A2", Name: "ALPHA ", TabNumber: 4, BSP: 3.0, Won: true},
+			{SelectionID: "C1", Name: "Charlie", TabNumber: 2, BSP: 1.5},
 		}},
 	}
 	f := Build(races)
@@ -59,6 +60,31 @@ func TestBuildUsesOnlyEarlierRaces(t *testing.T) {
 	}
 	if f[1][1][idx("first_start")] != 1 {
 		t.Error("horse C has no history and should be a first starter")
+	}
+}
+
+// An NZ horse with the same name is a different horse, and a gap of more
+// than two years starts the history over.
+func TestKeyAndReset(t *testing.T) {
+	runner := func(name string) []betfair.Runner {
+		return []betfair.Runner{{Name: name, TabNumber: 1, BSP: 2.0}, {Name: "Other", TabNumber: 2, BSP: 2.0}}
+	}
+	races := []store.Race{
+		{Date: "2021-01-01", State: "NSW", Runners: runner("Alpha")},
+		{Date: "2021-02-01", State: "NZ", Runners: runner("Alpha")},  // NZ Alpha: new horse
+		{Date: "2021-03-01", State: "VIC", Runners: runner("Alpha")}, // AU Alpha's second run
+		{Date: "2024-01-01", State: "NSW", Runners: runner("Alpha")}, // 3 years later: start over
+	}
+	f := Build(races)
+	first := idx("first_start")
+	if f[1][0][first] != 1 {
+		t.Error("NZ horse should not share the Australian horse's history")
+	}
+	if f[2][0][first] != 0 || f[2][0][idx("runs")] != math.Log(2) {
+		t.Errorf("Australian horse's second run should see 1 earlier run: %v", f[2][0])
+	}
+	if f[3][0][first] != 1 {
+		t.Error("history should start over after more than two years")
 	}
 }
 

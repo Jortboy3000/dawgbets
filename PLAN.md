@@ -195,10 +195,10 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 
 ### Form built from the Betfair files (Phase 5, free-data version)
 `dawg train` builds 16 form features for every runner from its earlier runs in the Betfair files (days since last run, past market chances, placings, how short it traded in-running, distance change, track history, saddlecloth). The form model is fitted on 2021-01 to 2024-05, the blend on 2024-06 to 2025-05, and both are tested on 2025-06 to 2026-05 in NSW and VIC (8,830 races).
-- **The form model learns something on its own:** log-loss 2.167 against 2.227 for equal chances. The biggest factors: first starters and horses coming off longer gaps win less; horses the market liked in recent runs win more; low saddlecloth numbers (more weight in handicaps, but usually the better horses) win more.
-- **But it adds nothing to the market.** The blend puts −0.05 on form and 1.03 on the market, and its log-loss equals the market's (1.7547 against 1.7546). It's the same across all states. Everything in these features comes from Betfair's own prices and results, so the market already knows it.
-- **Betting check:** the same thin-market trap as the Kash test. +0.6% at scheduled-start prices (±11.6%, so meaningless), and −24.7% for the same bets at BSP.
-- **Go/stop result: stop, for Betfair-only data.** As expected, an edge needs information the market underuses, which these files don't have: barrier, jockey and trainer, track condition, sectionals, stewards' reports.
+- **Data problem found and fixed: Betfair's selection id is not one per horse.** In these files the same horse usually gets a new selection id in each race (in May 2026, 4,028 of the 4,577 horses that ran more than once had more than one id). The first version matched horses by id, so most horses looked like first starters and the first result below was wrong. Horses are now matched by name, with Australian and NZ horses kept apart, and history starts over after more than two years without a run (names can be reused once a horse retires).
+- **Corrected result: the form model learns more, but still adds nothing to the market.** Form alone: log-loss 2.040 against 2.227 for equal chances (the broken version got 2.167). Blend: −0.04 on form and 1.04 on the market, log-loss 1.7546, the same as the market alone. The same across all states (19,445 races: form 2.063, market 1.7940, blend 1.7940). The biggest factors: first starters win less; horses the market liked in recent runs and horses that place often win more; longer gaps and low saddlecloth numbers matter less.
+- **Betting check:** the same thin-market trap as the Kash test. NSW/VIC: +6.7% at scheduled-start prices (±12.1%, meaningless) and −19.3% (±8.8%) for the same bets at BSP. All states: +23.3% (±13.2%) and −6.4% (±11.0%) at BSP.
+- **Go/stop result: still stop, for Betfair-only data.** Everything in these features comes from Betfair's own prices and results, so the market already knows it. An edge needs information the market underuses, which these files don't have: barrier, jockey and trainer, track condition, sectionals, stewards' reports.
 - **Fitting fix:** the first fitting method (fixed-size steps) bounced around without settling on these features and gave nonsense. It was replaced with Newton's method, which settles in 2 passes. Tests still pass, and the Kash result is unchanged.
 
 ### Betfair historical price movement data (checked)
@@ -211,7 +211,6 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs Punting Form data.
-- Pushing to GitHub: the Claude GitHub App needs installing on the repo.
 - Running on your PC: install Go 1.24 or newer, then `go run ./cmd/dawg load` after downloading the files into `data/raw/`.
 
 ## Open decisions

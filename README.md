@@ -67,6 +67,11 @@ market. Download the ratings into `data/kash/` first with
 Betfair files, fits the form model and the blend with the market, tests them on
 June 2025 to May 2026, and saves the model to `data/model.json`.
 
+`go run ./cmd/dawg explain -date 2026-04-11 -track Randwick -race 7` shows one
+race: each horse's price, BSP, result, and form, market and blend chances, then
+what raised or lowered each horse's form chance. Run `train` first. It refuses
+dates from June 2026 on, which stay unseen for the final test.
+
 ```bash
 go test ./...
 ```

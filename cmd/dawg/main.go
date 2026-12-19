@@ -8,6 +8,7 @@
 //	dawg baseline   score the market itself (Phase 3)
 //	dawg ratings    test Betfair's free Kash ratings against the market
 //	dawg train      fit the form model and blend, and test them
+//	dawg explain    show why the model rates each horse as it does, for one race
 //	dawg moves      read Betfair historical stream files: prices before the jump
 //
 // More commands (load, train, backtest, explain, live) arrive with later phases.
@@ -36,6 +37,8 @@ func main() {
 		run(ratingsTest(os.Args[2:]))
 	case "train":
 		run(train(os.Args[2:]))
+	case "explain":
+		run(explain(os.Args[2:]))
 	case "moves":
 		run(moves(os.Args[2:]))
 	default:
@@ -54,6 +57,7 @@ commands:
   baseline   score the market itself (Phase 3)
   ratings    test Betfair's free Kash ratings against the market
   train      fit the form model and blend, and test them
+  explain    show why the model rates each horse as it does, for one race
   moves      read Betfair historical stream files: prices before the jump`)
 }
 

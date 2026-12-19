@@ -329,6 +329,6 @@ Same method as the Kash test: fit on races before June 2025, test on June 2025 t
 ## Open decisions
 
 1. Do you agree with the four recommendations (Betfair main, NSW/VIC city win markets, blend with the market, judge by beating BSP)?
-2. Are you happy to pay $59 for one month of Punting Form Starter (step B of "Next data: the plan"), after the free Betfair step works?
+2. ~~Pay $59 for one month of Punting Form Starter?~~ **Yes (December 2026):** you will buy it when you are home on your PC, then run `dawg pf check` first and cancel if past results are not available.
 3. Bankroll size and stop rules for Phase 8.
 4. Where will the code run: your home PC for anything that talks to Betfair or Punting Form, and the cloud for everything else (pushing to GitHub works now).

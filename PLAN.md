@@ -187,6 +187,12 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **The best back price at the scheduled start was on average 2.1% shorter than BSP,** and longer than BSP only 37% of the time. Taking the price at the scheduled start is usually worse than taking BSP. In live betting, that makes "take BSP" a strong default, with an early price taken only when it's clearly better.
 - NSW and VIC alone look the same (log-loss 1.786 on 57,380 races).
 
+### Betfair's free Kash ratings (tested as a free check before paying for form data)
+`dawg ratings` blends the Kash ratings with the market, fitting on races before June 2025 and testing on 18,335 races from June 2025 to May 2026.
+- **Kash adds nothing the market doesn't already know.** The fitted blend puts a weight of 0.02 on Kash and 1.0 on the market, and its log-loss equals the market's (1.7902). The ratings are public, so the market has already priced them in.
+- **A betting result that looks good but shouldn't be trusted:** betting where the blend saw value at the scheduled-start price returned +20% on 1,694 bets, but with a standard error of ±13%, so it could easily be luck. The same bets taken at BSP lost 7.8%. Those prices were 33% longer than BSP on average and longer 91% of the time, against 2% shorter for runners in general. So the test mostly picked thin markets where the price shown at the scheduled start probably couldn't really be taken in any size. The files don't say how much money was available at those prices.
+- **Lesson for the backtests:** a value test is only as good as the price we assume we could take. Results at BSP are the honest benchmark until we have prices with the amounts available.
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs Punting Form data.

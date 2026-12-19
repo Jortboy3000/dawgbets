@@ -30,6 +30,10 @@ go run ./cmd/dawg baseline -states NSW,VIC
 `load` saves every race to `data/races.gob` and reports anything odd.
 `baseline` scores the market itself: the bar any model has to beat.
 
+`go run ./cmd/dawg ratings` tests Betfair's free Kash model ratings against the
+market. Download the `Kash_Model_Results_*.csv` files from the same data page
+into `data/kash/` first.
+
 ```bash
 go test ./...
 ```
@@ -43,4 +47,5 @@ go test ./...
 | `internal/stake/` | Value check, Kelly staking, commission |
 | `internal/eval/` | Log-loss, beat-BSP check, profit with commission |
 | `internal/betfair/` | Reads Betfair's monthly price files |
+| `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |
 | `internal/store/` | Groups runners into races; saves and loads them; the locked test period |

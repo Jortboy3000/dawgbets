@@ -1,0 +1,5 @@
+# Raw and processed data stays out of git
+/data/
+# Built program
+/dawg
+/dawg.exe

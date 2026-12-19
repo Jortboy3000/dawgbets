@@ -1,0 +1,187 @@
+# dawgbets: Australian horse racing value model
+
+**Status:** Phase 0 started. The core maths (Phase 2 tools, model, blend, staking) is built and tested on made-up data; no real data loaded yet.
+**Language:** Go, using only its standard library (no outside packages).
+**Goal:** find win bets where the model's chance for a horse is better than the Betfair odds imply, and prove the edge is real before staking real money.
+
+---
+
+## How it works (the whole system in five steps)
+
+1. **Score** each horse from its form (speed, class, barrier, track rating and so on).
+2. **Turn the scores in a race into win chances** that add up to 100%.
+3. **Blend** those chances with the chances implied by the Betfair odds.
+4. If *our chance × the odds* is comfortably above 1, it's a **value bet**. Stake a small, fixed share of the bankroll.
+5. **Check** afterwards whether the price we took beat the Betfair Starting Price (BSP).
+
+Steps 1 to 3 are the published approach professional syndicates use. The edge comes from good features, clean data and getting good prices, not from a fancier formula.
+
+## Ground rules
+
+- **Measure before adding.** A new factor or a more complex model stays only if it beats the current version on races the model has never seen.
+- **Lock away a final test period.** The most recent 6 months of data are not touched until the Phase 6 go/stop check.
+- **Judge by beating BSP, not by short-term profit.** Profit over a few hundred bets is mostly luck.
+- **Every phase has a time limit.** If a phase runs over, stop and decide whether it's worth more time.
+- **You should be able to follow every step.** Each step gets a plain-English explainer before it's built, and an `explain` command shows the numbers for any race.
+
+## Scope
+
+- **Bet on:** win markets, NSW and VIC city thoroughbred meetings.
+- **Train on:** all Australian thoroughbred races.
+- **Betting account:** Betfair Australia (account made, awaiting approval). Sportsbet is not used for the model.
+
+## Data sources
+
+| Source | What it gives | Cost | When |
+|---|---|---|---|
+| Betfair monthly price files | Odds, BSP, matched volumes, AU/NZ from Jan 2023 | Free | Phase 1 |
+| Punting Form | Form, sectional times, ratings | Paid | Phase 4 |
+| Racing Australia | Fields, results, scratchings, gear, barrier trials, basic breeding | Free, but check the terms on scraping | Later |
+| Racing NSW / Racing Victoria | Stewards' reports, track ratings, rail positions | Free | Later |
+| Bureau of Meteorology | Rainfall | Free | Later |
+
+**To confirm in Phase 0:** the exact format of the Betfair files (CSV or compressed JSON), and whether they include prices from before the jump as well as BSP.
+
+## Code layout (proposed)
+
+One program, `dawg`, with a command for each job:
+
+```
+dawgbets/
+  cmd/dawg/          the program and its commands
+  internal/betfair/  read Betfair price files; later, the live API
+  internal/form/     read Punting Form data; match horses to Betfair runners
+  internal/store/    our own compact race and runner files on disk
+  internal/model/    features, scores, win chances, blend
+  internal/eval/     log-loss, beat-BSP check, profit simulation
+  internal/stake/    bet sizing
+  internal/live/     paper-trading feed and local web page
+  docs/              plain-English explainers, one per step
+```
+
+Commands: `dawg load`, `dawg train`, `dawg backtest`, `dawg explain <race>`, `dawg live`.
+
+---
+
+## Phases
+
+Time limits are first guesses, based on part-time evening work. We'll adjust them as we go.
+
+### Phase 0: Setup and data check
+- **Goal:** have the tools and know exactly what the data contains.
+- **Must have:** Go installed on your PC; one month of Betfair price files downloaded and inspected; the file format and fields written down.
+- **Nice to have:** a sample of Punting Form data to check how its races and horse names line up with Betfair's.
+- **Would be cool:** a short note on how many NSW/VIC city races a month we'd be betting on.
+- **Future:** Betfair API keys, which are needed from Phase 7.
+- **Time limit:** 1 week.
+- **Go/stop check:** the files have the prices we need (BSP plus prices before the jump). If they don't, find another price source before going further.
+
+### Phase 1: Load the price data
+- **Goal:** turn the Betfair monthly files into our own clean race and runner store.
+- **Must have:** `dawg load` reads every month from Jan 2023; handles scratchings and dead heats; prints counts of races and runners per month.
+- **Nice to have:** a quick report of races with missing or strange prices.
+- **Would be cool:** loading the full history in under a minute.
+- **Future:** loading new months automatically.
+- **Time limit:** 1 to 2 weeks.
+- **Go/stop check:** spot-check 3 races against Betfair's website; each race's implied chances add up to a little over 100%.
+
+### Phase 2: Testing tools
+- **Goal:** a fair, repeatable way to score any model, built before any model.
+- **Must have:** split races by date into training and test periods; log-loss (how well the chances predicted winners); beat-BSP check; simulated profit with Betfair commission included.
+- **Nice to have:** results broken down by state, track, distance and price range.
+- **Would be cool:** a simple HTML report with charts, made with Go's standard library.
+- **Future:** automatic comparison between model versions.
+- **Time limit:** 1 week.
+- **Go/stop check:** the tools give the same answer twice on the same data, and their numbers match a hand calculation on a few races.
+
+### Phase 3: Market-only baseline
+- **Goal:** prove the tools work, using a "model" that just copies the market.
+- **Must have:** win chances from Betfair odds with the bookmaker margin removed; scored with the Phase 2 tools.
+- **Nice to have:** a comparison of how accurate early prices are against BSP.
+- **Would be cool:** a look at the favourite-longshot bias, where long shots tend to be overbet.
+- **Future:** none.
+- **Time limit:** 3 days.
+- **Go/stop check:** the baseline scores about the same as the market. If it doesn't, the tools have a bug.
+
+### Phase 4: Form data
+- **Goal:** bring in Punting Form and link every horse to its Betfair runner.
+- **Must have:** Punting Form history loaded; horses matched to Betfair runners; a report of unmatched horses.
+- **Nice to have:** sectional times stored for every past run.
+- **Would be cool:** match rate above 99%.
+- **Future:** Racing Australia, stewards' reports, rail positions, rainfall.
+- **Time limit:** 2 weeks.
+- **Go/stop check:** at least 97% of runners matched, and the rest checked by hand.
+
+### Phase 5: Form model, first version
+- **Goal:** a simple, explainable model that rates horses from form alone.
+- **Must have:** 10 to 15 strong features (e.g. recent speed, class change, barrier, weight, track rating, days since last run, jockey and trainer form); fitted on training races; `dawg explain <race>` shows each horse's score breakdown.
+- **Nice to have:** a plain-English write-up of what the model learned (which factors matter most).
+- **Would be cool:** features from sectional times.
+- **Future:** breeding for first starters and wet tracks; boosted decision trees.
+- **Time limit:** 2 to 3 weeks.
+- **Go/stop check:** on test races, the model clearly beats "every horse has equal chances", and its top-rated horses win more often than its lower-rated ones.
+
+### Phase 6: Blend, staking and the big check
+- **Goal:** combine the model with the market, size the bets, and decide whether there's a real edge.
+- **Must have:** blend weights fitted on training data; value-bet rule; fractional Kelly staking; full backtest with commission; **one run on the locked final test period.**
+- **Nice to have:** results by price range, track and time before the jump.
+- **Would be cool:** a check of how sensitive results are to the blend and staking settings.
+- **Future:** place markets.
+- **Time limit:** 2 weeks.
+- **Go/stop check (the most important one):** on the locked final period, the blend predicts winners better than the market alone, *and* simulated bets at prices before the jump beat BSP on average over at least 1,000 bets after commission.
+  **If not, stop. No real money.** Go back to Phase 5 features, or end the project.
+
+### Phase 7: Live feed and paper trading
+- **Goal:** run the model on real upcoming races without risking money.
+- **Must have:** Betfair API connection; a local web page showing upcoming races, live odds, model chances, value flags and suggested stakes; every suggested bet logged and checked against BSP automatically.
+- **Nice to have:** alerts when a value bet appears.
+- **Would be cool:** a running chart of beat-BSP results.
+- **Future:** live updates from Betfair's streaming feed instead of checking every few seconds.
+- **Time limit:** 2 weeks to build, then **at least 4 to 8 weeks or 500 bets** of paper trading.
+- **Go/stop check:** paper bets beat BSP on average, in line with the backtest.
+
+### Phase 8: Real bets, with you confirming each one
+- **Goal:** small real stakes, one click to confirm each bet.
+- **Must have:** a fixed bankroll you can afford to lose; stop rules (for example, pause after a set drawdown); a log of every bet.
+- **Nice to have:** a monthly report.
+- **Would be cool:** none yet.
+- **Future:** fully automatic betting, only after a long record of beating BSP.
+- **Time limit:** ongoing, reviewed monthly.
+- **Go/stop check:** keep beating BSP. If the edge fades for 2 months, drop back to paper trading.
+
+---
+
+## What not to spend time on yet
+
+- GPU, neural networks or boosted trees (until Phase 5 shows the simple model has value)
+- Automated bet placing (until Phase 8)
+- Dozens of features (until the first 10 to 15 work)
+- Dashboards and UI (until Phase 7)
+- Making the code faster (until something is actually slow)
+
+## Glossary
+
+- **Implied chance:** 1 ÷ decimal odds. Odds of 4.0 imply a 25% chance.
+- **Overround:** the amount by which a race's implied chances add up to more than 100%. It's the market's built-in margin.
+- **BSP (Betfair Starting Price):** the final price at the jump. It's the best single guess of a horse's true chance.
+- **Beating BSP:** taking a price before the jump that's longer than the final BSP. Doing this consistently is the strongest early sign of an edge.
+- **Log-loss:** a score for how good a set of win chances was. Lower is better.
+- **Feature:** one input to the model, such as barrier or days since the last run.
+- **Blend:** combining the model's chances with the market's chances.
+- **Kelly staking:** sizing each bet by how big the edge is. "Fractional" Kelly bets a share of that, to cut the swings.
+- **Commission:** Betfair's cut of net winnings on each market.
+- **Backtest:** replaying past races to see how the model would have done.
+- **Locked test period:** recent data kept unseen until the final check, so the result can't be fooled by tuning.
+
+## Progress
+
+- **Done (cloud):** Go project set up; win chances, market chances and overround, weight fitting, blending, value check, Kelly staking, log-loss, beat-BSP check and profit with commission, all with tests; `dawg demo` walks a made-up race through every step.
+- **Blocked:** downloading Betfair price files, because this cloud session's network doesn't allow Betfair's sites yet.
+- **Needs your PC:** installing Go there, when you want to run it at home.
+
+## Open decisions
+
+1. Do you agree with the four recommendations (Betfair main, NSW/VIC city win markets, blend with the market, judge by beating BSP)?
+2. When will you get Punting Form? It's needed from Phase 4.
+3. Bankroll size and stop rules for Phase 8.
+4. Where will the code run: your home PC, or these cloud sessions with pushes to GitHub? (This session can read the repo but not push to it yet.)

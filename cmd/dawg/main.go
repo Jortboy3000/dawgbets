@@ -3,6 +3,7 @@
 // Usage:
 //
 //	dawg demo       walk one made-up race through every step of the model
+//	dawg fetch      download Betfair's free price files (and Kash ratings with -kash)
 //	dawg load       read the Betfair price files into data/races.gob
 //	dawg baseline   score the market itself (Phase 3)
 //	dawg ratings    test Betfair's free Kash ratings against the market
@@ -25,6 +26,8 @@ func main() {
 	switch os.Args[1] {
 	case "demo":
 		demo()
+	case "fetch":
+		run(fetch(os.Args[2:]))
 	case "load":
 		run(load(os.Args[2:]))
 	case "baseline":
@@ -46,6 +49,7 @@ func usage() {
 
 commands:
   demo       walk one made-up race through every step of the model
+  fetch      download Betfair's free price files (and Kash ratings with -kash)
   load       read the Betfair price files into data/races.gob
   baseline   score the market itself (Phase 3)
   ratings    test Betfair's free Kash ratings against the market

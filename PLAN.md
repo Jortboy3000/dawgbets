@@ -35,7 +35,8 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 | Source | What it gives | Cost | When |
 |---|---|---|---|
 | Betfair monthly price files | Odds, BSP, matched volumes, AU/NZ from Jan 2020 (confirmed) | Free | Phase 1 |
-| Punting Form | Form, sectional times, ratings | Paid | Phase 4 |
+| Punting Form | Form, barrier, jockey, weight, margins, track condition; sectional times from Professional up | Starter $59 a month (includes the API); Professional $297; Modeller (historical point-in-time data) by quote | Phase 4 |
+| Betfair API runner details | Barrier, jockey, trainer, weight and recent form for runners in upcoming races (to check on day one) | Free with the Betfair account | Phase 4, logged from now on |
 | Racing Australia | Fields, results, scratchings, gear, barrier trials, basic breeding | Free, but check the terms on scraping | Later |
 | Racing NSW / Racing Victoria | Stewards' reports, track ratings, rail positions | Free | Later |
 | Bureau of Meteorology | Rainfall | Free | Later |
@@ -104,12 +105,13 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Go/stop check:** the baseline scores about the same as the market. If it doesn't, the tools have a bug.
 
 ### Phase 4: Form data
-- **Goal:** bring in Punting Form and link every horse to its Betfair runner.
-- **Must have:** Punting Form history loaded; horses matched to Betfair runners; a report of unmatched horses.
-- **Nice to have:** sectional times stored for every past run.
+See "Next data: the plan" below for the steps, costs and checks.
+- **Goal:** get the information the market might underuse (barrier, jockey and trainer, weight, track condition, beaten margins, run style), and link every past run to its Betfair runner.
+- **Must have:** history from 2021 for every Australian race, loaded and matched to Betfair runners by date, track, race number and name; a report of unmatched runners.
+- **Nice to have:** a free daily log of Betfair's own runner details for city races, from the Betfair API.
 - **Would be cool:** match rate above 99%.
-- **Future:** Racing Australia, stewards' reports, rail positions, rainfall.
-- **Time limit:** 2 weeks.
+- **Future:** sectional times (Punting Form Professional or Modeller); stewards' reports, rail positions, rainfall.
+- **Time limit:** 2 weeks, and one paid month at most before the go/stop check.
 - **Go/stop check:** at least 97% of runners matched, and the rest checked by hand.
 
 ### Phase 5: Form model, first version
@@ -173,6 +175,49 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Backtest:** replaying past races to see how the model would have done.
 - **Locked test period:** recent data kept unseen until the final check, so the result can't be fooled by tuning.
 
+## Next data: the plan
+
+**Why:** two tests showed that anything built from Betfair's own files is already in the price. The form model learned real things (log-loss 2.04 against 2.23 for equal chances) but added nothing to the market. To find an edge we need information that isn't in those files.
+
+**What to get, best first.** Each item is in Punting Form's form data. None of it is secret, so the market already knows it. The hope is that the market weighs some of it badly.
+1. **Beaten margins:** how far behind the winner a horse finished. "Lost by a nose" and "lost by 10 lengths" both count as unplaced in our data now.
+2. **Barrier,** with track and distance (wide barriers hurt more on tight tracks and at short trips).
+3. **Weight,** and the change from the horse's last start.
+4. **Track condition** (Good, Soft, Heavy), and how the horse has done on each.
+5. **Class:** the race grade or rating band, and whether it is going up or down.
+6. **Jockey and trainer** results over the last year, and jockey changes.
+7. **Run style and pace:** where the horse settles (leader, midfield, back), and how many leaders a race has. Speed maps are built from this.
+8. **Gear changes** (blinkers on, etc.) and first-up or second-up records.
+
+**Where to get it, cheapest first.**
+
+| Step | What | Cost | When |
+|---|---|---|---|
+| A | Betfair API runner details: barrier, jockey, trainer, weight and form for upcoming races. A small `dawg collect` command saves them each day for NSW/VIC city races, with prices at 60, 30, 10, 5 and 1 minutes out | Free | As soon as the Betfair account is approved, on your PC |
+| B | Punting Form Starter for one month. Check that the API returns past meetings back to 2021 with each runner's past runs, then download them all and cancel | $59, once | After step A works |
+| C | Punting Form Modeller (point-in-time data, sectional times) | By quote | Only if step B's test shows an edge |
+
+Step A alone is too slow: about 1,700 city races a year, so it would take years to have enough history to fit a model on. Its value is that it costs nothing, gives live data for paper trading (Phase 7), and checks step B's data against what Betfair shows.
+
+**Step B in detail.**
+- **Goal:** in one paid month, find out whether better form information beats the market at BSP.
+- **Must have (first 2 days):** confirm that the API returns past meetings, not just upcoming ones, and how far back. Read the terms: personal use only, and no sharing of the data. If past meetings aren't available, cancel straight away.
+- **Must have (week 1):** a `dawg pf` command that downloads every Australian meeting from 2021, saves the raw replies in `data/pf/` (never committed), and can resume where it stopped. Then match each runner to Betfair by date, track, race number and name.
+- **Must have (weeks 2 to 3):** add items 1 to 6 above as features, using only runs before each race, and re-run `dawg train` with the same test as before.
+- **Nice to have:** run style and pace (item 7).
+- **Would be cool:** `dawg explain` shows the new features in plain words.
+- **Future:** sectional times, if step C goes ahead.
+- **Time limit:** the one paid month. The raw data stays on your PC after cancelling (check the terms allow this).
+- **Go/stop check:** on NSW/VIC test races, the blend gives form a weight clearly above zero and beats the market's log-loss. Then betting at BSP returns better than −3% (about the cost of commission) on at least 500 bets. If not, stop: the same public information is unlikely to beat the market in a different form.
+
+**Weather and other outside factors:** test these later, and only after step B. Weather mostly reaches the result through the track condition, which step B already covers. Breeding (for first starters and wet tracks) and climate are "Future".
+
+**What could go wrong.**
+- **Punting Form's free plan has no API.** Starter's API may only cover upcoming meetings, which is why the first check is in the first 2 days.
+- **Past-run data can quietly include the future.** For example, a horse's career record as it stands today, not as it stood before an old race. Every feature must be worked out from runs dated before the race, as the current form builder does.
+- **Name matching:** Punting Form and Betfair may spell names differently (apostrophes, "(NZ)" suffixes). The unmatched report will show this.
+- **Honest odds:** professional syndicates already use this data. The most likely result is a small improvement or none. The check above keeps the cost to one month.
+
 ## Progress
 
 ### Done (in the cloud)
@@ -216,12 +261,12 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
-- Phase 4 onwards needs Punting Form data.
+- Phase 4 onwards needs form data: see "Next data: the plan".
 - Running on your PC: install Go 1.24 or newer, then `go run ./cmd/dawg load` after downloading the files into `data/raw/`.
 
 ## Open decisions
 
 1. Do you agree with the four recommendations (Betfair main, NSW/VIC city win markets, blend with the market, judge by beating BSP)?
-2. When will you get Punting Form? It's needed from Phase 4.
+2. Are you happy to pay $59 for one month of Punting Form Starter (step B of "Next data: the plan"), after the free Betfair step works?
 3. Bankroll size and stop rules for Phase 8.
-4. Where will the code run: your home PC, or these cloud sessions with pushes to GitHub? (This session can read the repo but not push to it yet.)
+4. Where will the code run: your home PC for anything that talks to Betfair or Punting Form, and the cloud for everything else (pushing to GitHub works now).

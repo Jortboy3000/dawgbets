@@ -208,6 +208,12 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Reader built and tested:** `dawg moves` reads the .tar downloads (or single market files) and writes each horse's last traded price 60, 30, 10, 5 and 1 minutes before the scheduled start. It ignores prices traded after the jump and records scratchings and late jumps. Then it compares those prices with BSP. Tested on made-up files in Betfair's published format; **not yet run on a real download.**
 - **Why it's worth it:** traded prices at set times (60, 30, 10, 5, 1 minutes before the jump) fix the "could you really get that price?" problem, since a traded price means money was matched there. Price moves (horses firming or drifting) are also a candidate edge to test.
 
+### How much there is to bet on (`dawg scope`, June 2025 to May 2026)
+- **About 33 NSW/VIC city races a week** (Randwick, Rosehill, Warwick Farm, Canterbury, Flemington, Caulfield, Moonee Valley, Sandown): 17 in NSW, 15 in VIC, half of them on Saturdays.
+- **Money matched per race (median):** VIC city $126k, NSW city $65k, VIC country $39k, NSW country $23k, rest of Australia $34k, NZ $6k. City Saturdays $133k, city midweek $58k. Surprisingly, NSW city races trade about half as much as VIC city races on Betfair.
+- **Per horse in a city race, money matched at BSP (median):** favourites (under 3.0) $19k, 3.0 to 6.0 $9k, 6.0 to 11 $5k, 11 to 21 $3k, 21 and over $1.2k. In quiet races (1 in 10) it's about a third of that.
+- **What it means for stakes:** if one bet stays under about 5% of a horse's BSP money (a rule of thumb, to be checked in live testing), typical city bets can be $150 to $450 on horses between 3.0 and 21, and $60 on long shots. That's plenty for a starting bank. Country and NZ races are much thinner, which is another reason to bet only city races.
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs Punting Form data.

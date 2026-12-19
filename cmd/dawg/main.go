@@ -39,6 +39,8 @@ func main() {
 		run(train(os.Args[2:]))
 	case "explain":
 		run(explain(os.Args[2:]))
+	case "scope":
+		run(scope(os.Args[2:]))
 	case "moves":
 		run(moves(os.Args[2:]))
 	default:
@@ -58,6 +60,7 @@ commands:
   ratings    test Betfair's free Kash ratings against the market
   train      fit the form model and blend, and test them
   explain    show why the model rates each horse as it does, for one race
+  scope      how many races there are, and how much money is matched in them
   moves      read Betfair historical stream files: prices before the jump`)
 }
 

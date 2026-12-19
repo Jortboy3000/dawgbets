@@ -72,6 +72,10 @@ race: each horse's price, BSP, result, and form, market and blend chances, then
 what raised or lowered each horse's form chance. Run `train` first. It refuses
 dates from June 2026 on, which stay unseen for the final test.
 
+`go run ./cmd/dawg scope` counts the races in each group (NSW and VIC city and
+country, the rest of Australia, NZ) and shows how much money is matched in
+them, to size stakes to the market.
+
 ```bash
 go test ./...
 ```

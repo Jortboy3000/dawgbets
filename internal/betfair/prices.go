@@ -33,6 +33,7 @@ type Runner struct {
 	TabNumber   int     // saddlecloth number
 	Name        string  // horse name
 	Won         bool    // WIN_RESULT == WINNER (dead heats give 2+ winners)
+	Placed      bool    // PLACE_RESULT == WINNER: finished in the place-paying positions
 	BSP         float64 // Betfair Starting Price, win market
 	BSPVolume   float64 // dollars matched at BSP
 	// Prices matched before the jump.
@@ -40,6 +41,9 @@ type Runner struct {
 	// Best back and lay prices on offer at the scheduled start time,
 	// and the whole market's back and lay percentages at that moment.
 	BackAtOff, LayAtOff, BackBookAtOff, LayBookAtOff float64
+	// Lowest and highest prices matched during the race (0 if none).
+	// A loser that traded very short in-running came close to winning.
+	InMin, InMax float64
 }
 
 // columns the reader needs, by header name. Reading by name, not position,
@@ -52,7 +56,8 @@ var columns = []string{
 	"WIN_PREPLAY_LAST_PRICE_TAKEN", "WIN_PREPLAY_WEIGHTED_AVERAGE_PRICE_TAKEN",
 	"WIN_PREPLAY_VOLUME", "BEST_AVAIL_BACK_AT_SCHEDULED_OFF",
 	"BEST_AVAIL_LAY_AT_SCHEDULED_OFF", "BACK_MARKET_PERCENTAGE_AT_SCHEDULED_OFF",
-	"LAY_MARKET_PERCENTAGE_AT_SCHEDULED_OFF",
+	"LAY_MARKET_PERCENTAGE_AT_SCHEDULED_OFF", "PLACE_RESULT",
+	"WIN_INPLAY_MIN_PRICE_TAKEN", "WIN_INPLAY_MAX_PRICE_TAKEN",
 }
 
 // ReadCSV reads one monthly price file.
@@ -115,6 +120,7 @@ func ReadCSV(r io.Reader) ([]Runner, error) {
 			TabNumber:     whole("TAB_NUMBER"),
 			Name:          get("SELECTION_NAME"),
 			Won:           get("WIN_RESULT") == "WINNER",
+			Placed:        get("PLACE_RESULT") == "WINNER",
 			BSP:           num("WIN_BSP"),
 			BSPVolume:     num("WIN_BSP_VOLUME"),
 			PreMax:        num("WIN_PREPLAY_MAX_PRICE_TAKEN"),
@@ -126,6 +132,8 @@ func ReadCSV(r io.Reader) ([]Runner, error) {
 			LayAtOff:      num("BEST_AVAIL_LAY_AT_SCHEDULED_OFF"),
 			BackBookAtOff: num("BACK_MARKET_PERCENTAGE_AT_SCHEDULED_OFF"),
 			LayBookAtOff:  num("LAY_MARKET_PERCENTAGE_AT_SCHEDULED_OFF"),
+			InMin:         num("WIN_INPLAY_MIN_PRICE_TAKEN"),
+			InMax:         num("WIN_INPLAY_MAX_PRICE_TAKEN"),
 		})
 	}
 	return out, nil

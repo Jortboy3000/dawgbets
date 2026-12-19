@@ -21,7 +21,7 @@ func TestReadCSV(t *testing.T) {
 		t.Fatalf("got %d runners, want 2", len(rs))
 	}
 	a, b := rs[0], rs[1]
-	if a.Date != "2023-05-01" || a.RaceTime != "12:30" || a.Track != "Bairnsdale" || a.BSP != 42.8 || a.Won {
+	if a.Date != "2023-05-01" || a.RaceTime != "12:30" || a.Track != "Bairnsdale" || a.BSP != 42.8 || a.Won || a.Placed || a.InMin != 34 || a.InMax != 980 {
 		t.Fatalf("ISO row read wrongly: %+v", a)
 	}
 	if b.Date != "2023-05-01" || b.RaceTime != "12:30" || !b.Won || b.BackAtOff != 42 {

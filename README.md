@@ -34,6 +34,10 @@ go run ./cmd/dawg baseline -states NSW,VIC
 market. Download the `Kash_Model_Results_*.csv` files from the same data page
 into `data/kash/` first.
 
+`go run ./cmd/dawg train` builds each horse's form from its earlier runs in the
+Betfair files, fits the form model and the blend with the market, tests them on
+June 2025 to May 2026, and saves the model to `data/model.json`.
+
 ```bash
 go test ./...
 ```
@@ -47,5 +51,6 @@ go test ./...
 | `internal/stake/` | Value check, Kelly staking, commission |
 | `internal/eval/` | Log-loss, beat-BSP check, profit with commission |
 | `internal/betfair/` | Reads Betfair's monthly price files |
+| `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
 | `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |
 | `internal/store/` | Groups runners into races; saves and loads them; the locked test period |

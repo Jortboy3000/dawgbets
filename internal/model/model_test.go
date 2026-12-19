@@ -79,7 +79,7 @@ func TestFitRecoversKnownWeights(t *testing.T) {
 		}
 		races[r] = race
 	}
-	got := Fit(races, 3, FitOptions{Steps: 300, LearnRate: 1.0})
+	got := Fit(races, 3, FitOptions{Steps: 50})
 	for j := range truth {
 		if !near(got[j], truth[j], 0.1) {
 			t.Fatalf("weight %d: got %.3f, want about %.3f (all: %v)", j, got[j], truth[j], got)

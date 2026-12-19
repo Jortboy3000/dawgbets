@@ -115,7 +115,7 @@ func ratingsTest(args []string) error {
 	}
 	offOf := func(p prepared) []float64 { return p.off }
 	bspOf := func(p prepared) []float64 { return p.bsp }
-	opt := model.FitOptions{Steps: 400, LearnRate: 1.0}
+	opt := model.FitOptions{Steps: 50}
 	wOff := model.Fit(toRaces(train, offOf), 2, opt)
 	wBSP := model.Fit(toRaces(train, bspOf), 2, opt)
 

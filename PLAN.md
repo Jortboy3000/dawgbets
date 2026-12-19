@@ -1,6 +1,6 @@
 # dawgbets: Australian horse racing value model
 
-**Status:** Phases 0 to 3 done in the cloud on real Betfair data. Next: Punting Form (Phase 4). See Progress near the end.
+**Status:** Phases 0 to 3 done. Phase 5 tried with free Betfair-only data: no edge, as expected. Next step needs richer form data; see Progress near the end.
 **Language:** Go, using only its standard library (no outside packages).
 **Goal:** find win bets where the model's chance for a horse is better than the Betfair odds imply, and prove the edge is real before staking real money.
 
@@ -192,6 +192,14 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Kash adds nothing the market doesn't already know.** The fitted blend puts a weight of 0.02 on Kash and 1.0 on the market, and its log-loss equals the market's (1.7902). The ratings are public, so the market has already priced them in.
 - **A betting result that looks good but shouldn't be trusted:** betting where the blend saw value at the scheduled-start price returned +20% on 1,694 bets, but with a standard error of ±13%, so it could easily be luck. The same bets taken at BSP lost 7.8%. Those prices were 33% longer than BSP on average and longer 91% of the time, against 2% shorter for runners in general. So the test mostly picked thin markets where the price shown at the scheduled start probably couldn't really be taken in any size. The files don't say how much money was available at those prices.
 - **Lesson for the backtests:** a value test is only as good as the price we assume we could take. Results at BSP are the honest benchmark until we have prices with the amounts available.
+
+### Form built from the Betfair files (Phase 5, free-data version)
+`dawg train` builds 16 form features for every runner from its earlier runs in the Betfair files (days since last run, past market chances, placings, how short it traded in-running, distance change, track history, saddlecloth). The form model is fitted on 2021-01 to 2024-05, the blend on 2024-06 to 2025-05, and both are tested on 2025-06 to 2026-05 in NSW and VIC (8,830 races).
+- **The form model learns something on its own:** log-loss 2.167 against 2.227 for equal chances. The biggest factors: first starters and horses coming off longer gaps win less; horses the market liked in recent runs win more; low saddlecloth numbers (more weight in handicaps, but usually the better horses) win more.
+- **But it adds nothing to the market.** The blend puts −0.05 on form and 1.03 on the market, and its log-loss equals the market's (1.7547 against 1.7546). It's the same across all states. Everything in these features comes from Betfair's own prices and results, so the market already knows it.
+- **Betting check:** the same thin-market trap as the Kash test. +0.6% at scheduled-start prices (±11.6%, so meaningless), and −24.7% for the same bets at BSP.
+- **Go/stop result: stop, for Betfair-only data.** As expected, an edge needs information the market underuses, which these files don't have: barrier, jockey and trainer, track condition, sectionals, stewards' reports.
+- **Fitting fix:** the first fitting method (fixed-size steps) bounced around without settling on these features and gave nonsense. It was replaced with Newton's method, which settles in 2 passes. Tests still pass, and the Kash result is unchanged.
 
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).

@@ -41,6 +41,37 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 | Racing NSW / Racing Victoria | Stewards' reports, track ratings, rail positions | Free | Later |
 | Bureau of Meteorology | Rainfall | Free | Later |
 
+### Free data: what we have, what's worth getting, and what to skip (checked December 2026)
+
+**Already have, or built and waiting for your PC**
+
+| Source | What it gives | Status |
+|---|---|---|
+| Betfair monthly price files | Prices, BSP, matched money, results, AU/NZ from 2020 | Loaded and tested: the market is very hard to beat with it |
+| Betfair Kash ratings | A public model's rated price for every runner | Tested: adds nothing |
+| Betfair historical stream, Basic tier | Last traded price every minute before the jump | Reader built (`dawg moves`); download on your PC |
+| Betfair API runner details | Barrier, jockey, trainer, weight, form, sire, dam for upcoming races | Logger built (`dawg collect`); runs on your PC from approval day. Builds history only going forward |
+
+**Free and worth trying next**
+
+| Source | What it gives | Effort |
+|---|---|---|
+| Betfair's other free rating files: Top 5 model (18 files) and Hub tipster results (9 files) | More public opinions on every runner | Small: the same test as Kash, in the cloud |
+| Open-Meteo weather archive | Hourly rain, wind and temperature for any place, back decades. Free for non-commercial use, no key | Small, but its host isn't on this cloud environment's allow list: either add it, or run on your PC. Weather mostly acts through track condition, so expect little |
+| Racing Queensland open data web service | Queensland race fields with jockey, trainer and weight, track rating, class, gear changes and stewards' summaries | Medium. Queensland only, and its documentation shows no finishing positions or margins, so it can't replace form history |
+| Punting Form free plan | Form guide and speed maps on the website, Saturday city ratings | Reading only, no API. Fine for checking races by hand |
+
+**Free, but not usable for building a database**
+- **Racing Australia, Racing.com, Racing NSW:** full form and results, free to read. Their terms forbid copying or reproducing it, and Racing.com's terms specifically ban scraping and building a database. We won't scrape them.
+- **Kaggle "Horse Racing Market Prediction":** about 60 MB of Australian runners with barrier, weight, margins and tips. It's a one-off collection from a few years ago, never updated, and licensed for non-commercial use only. Too small and old to train on alongside our data.
+
+**Paid, for comparison**
+- Punting Form Starter $59 a month (API), Professional $297 (sectional times), Modeller by quote (point-in-time history).
+- SmartPunters historical bookmaker odds: from A$0.20 a day per bookmaker (results and opening/closing odds) to $1.20 (every price move).
+- The Racing API (UK-based) lists an Australian add-on, but it's marked "currently unavailable".
+
+**Bottom line:** no free source gives NSW/VIC form history (margins, barriers, class, track condition) that we're allowed to store. The free path is: test the remaining Betfair ratings now, collect runner details from the Betfair API going forward, and add weather cheaply. For the form history itself, the realistic route is still one paid month of Punting Form.
+
 **Confirmed in Phase 0:** plain CSV files from `betfair-datascientists.github.io/data/dataListing/`, one row per runner. They have BSP, matched prices before and during the race, and the best back and lay prices at the scheduled start. They do **not** have prices at set times before the jump (say 30 or 10 minutes out); for that, Betfair sells historical stream data at `historicdata.betfair.com`.
 
 ## Code layout (proposed)

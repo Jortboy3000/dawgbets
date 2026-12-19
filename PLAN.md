@@ -241,6 +241,15 @@ Step A alone is too slow: about 1,700 city races a year, so it would take years 
 - **Time limit:** the one paid month. The raw data stays on your PC after cancelling (check the terms allow this).
 - **Go/stop check:** on NSW/VIC test races, the blend gives form a weight clearly above zero and beats the market's log-loss. Then betting at BSP returns better than −3% (about the cost of commission) on at least 500 bets. If not, stop: the same public information is unlikely to beat the market in a different form.
 
+**What Punting Form's public API docs say (read December 2026, docs.puntingform.com.au):**
+- **Starter ($59) includes the API:** meetings list, fields, form, results, jockey and trainer strike rates, Punting Form's ratings, scratchings and track conditions, each as JSON or CSV. Sectional times and benchmarks need Modeller.
+- **Results, per meeting (`/v2/form/results?meetingId=…&raceNumber=0`):** for every runner, finishing position, margin, barrier (and the original barrier before scratchings), weight, jockey claim, jockey, trainer, in-run positions (e.g. 2-2-1), official starting price and price moves, gear changes and stewards' notes. Per race: track condition, race time, last 600 m time, wind speed and direction, weight type, and (added recently) distance and class. That covers items 1 to 6 and most of 7 and 8 in the list above.
+- **Form, per meeting:** each runner's last 10 runs with all of the above, plus Betfair SP, prize money, rail position and runs since a spell.
+- **Meetings list (`/v2/form/meetingslist?meetingDate=YYYY-MM-DD`):** gives the meeting ids needed for the other calls. The docs call it "upcoming meetings for a given day" and **don't say whether past dates work, or how far back.** That's still the first check, and it can only be done with a key.
+- **A trap to avoid:** the form reply also has career totals and jockey/trainer strike rates. Those are probably as they stand on the day you download them, not as they stood before an old race (Modeller sells "point-in-time" data separately, which suggests this). Using them for old races would leak the future. So we'd download **results for every meeting** and work out every feature ourselves from earlier runs, as the current form builder does.
+- **Size:** about 2,000 race days since 2021, so about 2,000 meetings-list calls plus one results call per meeting (roughly 15,000). Fine within a month, at a polite pace. The docs don't state a rate limit.
+- **Revised step B:** on day one, ask the meetings list for a date in 2021. If it returns meetings with results, download everything. If it only returns upcoming meetings, cancel: the form reply's 10 runs per horse can't rebuild old races cleanly.
+
 **Weather and other outside factors:** test these later, and only after step B. Weather mostly reaches the result through the track condition, which step B already covers. Breeding (for first starters and wet tracks) and climate are "Future".
 
 **What could go wrong.**

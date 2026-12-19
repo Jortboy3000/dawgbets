@@ -154,6 +154,20 @@ into `data/collect/<date>.jsonl`, one record per line. If the PC sleeps
 through a mark it skips it and carries on. `-all` collects every Australian
 race; `-marks 30,5` changes the times.
 
+**5. Turn it into a spreadsheet:**
+
+```powershell
+.\dawg.exe collected
+```
+
+It writes `data/collected.csv`, one row per runner: date and start (Australian
+time), track, race, horse, barrier, jockey, trainer, weight and the other
+details, then for each time before the start the last traded price, best back
+and lay prices and Betfair's projected SP, and finally the result and BSP. It
+also prints how many races were caught at each time and how often each
+detail is filled in. Unreadable lines (say, the PC shut down mid-write) are
+counted and skipped.
+
 ## Layout
 
 | Folder | What it does |
@@ -165,6 +179,7 @@ race; `-marks 30,5` changes the times.
 | `internal/betfair/` | Reads Betfair's monthly price files |
 | `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
 | `internal/bfapi/` | Betfair API client: log in, keep the session alive, read markets (never bets) |
+| `internal/logbook/` | The files `dawg collect` writes, and reading them back into races |
 | `internal/stream/` | Reads Betfair's historical stream files (.tar, .bz2) |
 | `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |
 | `internal/store/` | Groups runners into races; saves and loads them; the locked test period |

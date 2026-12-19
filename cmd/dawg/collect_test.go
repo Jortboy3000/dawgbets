@@ -2,12 +2,14 @@ package main
 
 import (
 	"bufio"
+	"encoding/csv"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/Jortboy3000/dawgbets/internal/bfapi"
+	"github.com/Jortboy3000/dawgbets/internal/logbook"
 )
 
 // fakeAPI stands in for Betfair: two races, one at a city track.
@@ -40,21 +42,27 @@ func (f *fakeAPI) Books(ids []string) ([]bfapi.Book, error) {
 	f.bookCalls++
 	var out []bfapi.Book
 	for _, id := range ids {
-		b := bfapi.Book{MarketID: id, Status: "OPEN"}
+		b := bfapi.Book{MarketID: id, Status: "OPEN", IsDataDelayed: true}
+		r := bfapi.RunnerBook{SelectionID: 5, Status: "ACTIVE", LastPriceTraded: 4.5}
+		r.Ex.Back = []bfapi.PriceSize{{Price: 4.4, Size: 10}}
+		r.SP.NearPrice = 4.6
 		if f.now.After(f.start.Add(10 * time.Minute)) {
 			b.Status = "CLOSED"
+			r.Status, r.SP.ActualSP = "WINNER", 4.75
+			r.Ex.Back = nil
 		}
+		b.Runners = []bfapi.RunnerBook{r}
 		out = append(out, b)
 	}
 	return out, nil
 }
 
-func runCollector(t *testing.T, api *fakeAPI, from, to time.Time, all bool) []record {
+func runCollector(t *testing.T, api *fakeAPI, from, to time.Time, all bool) []logbook.Record {
 	t.Helper()
-	var got []record
+	var got []logbook.Record
 	c := &collector{
 		api: api, marks: []int{60, 30, 10, 5, 1}, all: all,
-		write:   func(r record) error { got = append(got, r); return nil },
+		write:   func(r logbook.Record) error { got = append(got, r); return nil },
 		log:     func(string, ...any) {},
 		markets: map[string]*tracked{}, skipped: map[string]bool{},
 	}
@@ -141,7 +149,7 @@ func TestDayWriter(t *testing.T) {
 	w := &dayWriter{dir: dir}
 	day1 := time.Date(2026, 12, 20, 12, 0, 0, 0, time.Local)
 	for _, at := range []time.Time{day1, day1.Add(time.Minute), day1.Add(24 * time.Hour)} {
-		if err := w.write(record{Kind: "prices", At: at, Mark: 5}); err != nil {
+		if err := w.write(logbook.Record{Kind: "prices", At: at, Mark: 5}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -183,5 +191,55 @@ func TestCheckDetailsRuns(t *testing.T) {
 	now := time.Now()
 	if err := checkDetails(&fakeAPI{start: start, now: &now}, now); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// Collect into files, then read them back as CSV.
+func TestCollectedCSV(t *testing.T) {
+	dir := t.TempDir()
+	start := time.Date(2026, 12, 20, 4, 0, 0, 0, time.UTC)
+	var now time.Time
+	api := &fakeAPI{start: start, now: &now}
+	w := &dayWriter{dir: dir}
+	c := &collector{api: api, marks: []int{10, 1}, write: w.write, log: func(string, ...any) {},
+		markets: map[string]*tracked{}, skipped: map[string]bool{}}
+	for now = start.Add(-20 * time.Minute); now.Before(start.Add(20 * time.Minute)); now = now.Add(20 * time.Second) {
+		if err := c.step(now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	w.close()
+
+	races, rep, err := logbook.Read(dir)
+	if err != nil || rep.BadLines != 0 || len(races) != 1 {
+		t.Fatalf("read: %v %+v %d races", err, rep, len(races))
+	}
+	out := filepath.Join(dir, "out.csv")
+	f, _ := os.Create(out)
+	n, err := writeCollected(f, races)
+	f.Close()
+	if err != nil || n != 1 {
+		t.Fatalf("wrote %d rows: %v", n, err)
+	}
+	f, _ = os.Open(out)
+	defer f.Close()
+	rows, err := csv.NewReader(f).ReadAll()
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for i, h := range rows[0] {
+		got[h] = rows[1][i]
+	}
+	want := map[string]string{"date": "2026-12-20", "start": "04:00", "venue": "Randwick", "market_id": "1.1",
+		"cloth": "1", "name": "Alpha", "barrier": "3", "jockey": "", "ltp_10": "4.5", "back_10": "4.4",
+		"lay_10": "", "sp_near_1": "4.6", "status": "WINNER", "won": "1", "bsp": "4.75", "prices_delayed": "true"}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s = %q, want %q", k, got[k], v)
+		}
+	}
+	if _, ok := got["ltp_60"]; ok {
+		t.Error("only marks that were collected should get columns")
 	}
 }

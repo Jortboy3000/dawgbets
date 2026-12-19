@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Jortboy3000/dawgbets/internal/bfapi"
+	"github.com/Jortboy3000/dawgbets/internal/logbook"
 )
 
 // cityVenues are the NSW and VIC city tracks as Betfair might name them.
@@ -42,15 +43,6 @@ type marketAPI interface {
 	Books(ids []string) ([]bfapi.Book, error)
 }
 
-// record is one line of a collect file.
-type record struct {
-	Kind   string           `json:"kind"` // catalogue, prices or result
-	At     time.Time        `json:"at"`
-	Mark   int              `json:"mark,omitempty"` // minutes before the scheduled start
-	Market *bfapi.Catalogue `json:"market,omitempty"`
-	Book   *bfapi.Book      `json:"book,omitempty"`
-}
-
 type tracked struct {
 	cat  bfapi.Catalogue
 	done map[int]bool
@@ -60,7 +52,7 @@ type collector struct {
 	api      marketAPI
 	marks    []int // minutes before the start, largest first
 	all      bool  // every Australian race, not just city races
-	write    func(record) error
+	write    func(logbook.Record) error
 	log      func(format string, args ...any)
 	markets  map[string]*tracked
 	lastList time.Time
@@ -140,7 +132,7 @@ func (c *collector) step(now time.Time) error {
 		if t == nil {
 			continue
 		}
-		if err := c.write(record{Kind: "prices", At: now, Mark: due[b.MarketID], Book: b}); err != nil {
+		if err := c.write(logbook.Record{Kind: "prices", At: now, Mark: due[b.MarketID], Book: b}); err != nil {
 			return err
 		}
 		c.log("%s %s: prices %d min out", t.cat.Event.Venue, t.cat.MarketName, due[b.MarketID])
@@ -158,7 +150,7 @@ func (c *collector) step(now time.Time) error {
 			continue
 		}
 		if b.Status == "CLOSED" {
-			if err := c.write(record{Kind: "result", At: now, Book: b}); err != nil {
+			if err := c.write(logbook.Record{Kind: "result", At: now, Book: b}); err != nil {
 				return err
 			}
 			c.log("%s %s: result saved", t.cat.Event.Venue, t.cat.MarketName)
@@ -201,7 +193,7 @@ func (c *collector) list(now time.Time) error {
 			continue // already started: the prices before it are gone
 		}
 		c.markets[cat.MarketID] = &tracked{cat: cat, done: map[int]bool{}}
-		if err := c.write(record{Kind: "catalogue", At: now, Market: &cat}); err != nil {
+		if err := c.write(logbook.Record{Kind: "catalogue", At: now, Market: &cat}); err != nil {
 			return err
 		}
 		c.log("%s %s %s: %d runners, starts %s", cat.Event.Venue, cat.MarketName, cat.MarketID,
@@ -236,7 +228,7 @@ type dayWriter struct {
 	file *os.File
 }
 
-func (w *dayWriter) write(r record) error {
+func (w *dayWriter) write(r logbook.Record) error {
 	day := r.At.Local().Format("2006-01-02")
 	if w.file == nil || day != w.day {
 		if w.file != nil {

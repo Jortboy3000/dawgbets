@@ -264,6 +264,7 @@ Step A alone is too slow: about 1,700 city races a year, so it would take years 
 - Every 5 minutes it lists Australian win markets starting in the next 2 hours and keeps the NSW/VIC city races. For each it saves the runner details once, prices (best 3 back and lay, last traded, projected SP) 60, 30, 10, 5 and 1 minutes before the scheduled start, and the result and BSP afterwards, in `data/collect/<date>.jsonl`.
 - `dawg collect -check` shows which runner details Betfair fills in for Australian races, which we don't know yet.
 - Tested against a fake Betfair built from the formats in Betfair's docs: login, errors, an expired session (logs in once more), each mark saved exactly once, late starts, and one file per day. **Not yet run against the real Betfair.**
+- `dawg collected` reads those files back and writes `data/collected.csv`, one row per runner with details, prices at each mark, result and BSP, plus a summary of what was caught. Tested by collecting from the fake Betfair, then reading the files back.
 - With the free delayed key, prices lag by up to 3 minutes and there's no matched volume. Betfair may also add a delay to a live key that reads data without betting.
 
 ### Not done yet

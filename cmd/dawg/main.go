@@ -43,6 +43,8 @@ func main() {
 		run(scope(os.Args[2:]))
 	case "collect":
 		run(collect(os.Args[2:]))
+	case "collected":
+		run(collected(os.Args[2:]))
 	case "moves":
 		run(moves(os.Args[2:]))
 	default:
@@ -64,7 +66,8 @@ commands:
   explain    show why the model rates each horse as it does, for one race
   scope      how many races there are, and how much money is matched in them
   moves      read Betfair historical stream files: prices before the jump
-  collect    save runner details and prices for upcoming races from the Betfair API`)
+  collect    save runner details and prices for upcoming races from the Betfair API
+  collected  turn what collect saved into data/collected.csv, one row per runner`)
 }
 
 func run(err error) {

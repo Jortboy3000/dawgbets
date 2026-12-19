@@ -78,11 +78,18 @@ func explain(args []string) error {
 	if err := json.Unmarshal(data, &m); err != nil {
 		return err
 	}
-	if strings.Join(m.Features, ",") != strings.Join(form.Names, ",") {
+	built, err := buildFeatures(races, m.PFData)
+	if err != nil {
+		return err
+	}
+	if strings.Join(m.Features, ",") != strings.Join(built.set.Names, ",") {
 		return fmt.Errorf("%s was saved with different features: run dawg train again", *modelPath)
 	}
-
-	feats := form.Build(races)[target]
+	if !built.usable[target] {
+		return fmt.Errorf("this race doesn't have a Punting Form result for every runner, so the model can't rate it")
+	}
+	set := built.set
+	feats := built.feats[target]
 	r := races[target]
 	off := make([]float64, len(r.Runners))
 	haveOff := true
@@ -139,23 +146,32 @@ func explain(args []string) error {
 			v    float64
 		}
 		var cs []contrib
-		first := f[0] == 1
-		history := 0.0
+		// A horse with no history has placeholders for its history
+		// features: report those together, one total per group.
+		grouped := map[string]float64{}
+		inGroup := func(name string) (string, bool) {
+			for flag, members := range set.History {
+				if k := set.index(flag); k >= 0 && f[k] == 1 && members[name] {
+					return flag, true
+				}
+			}
+			return "", false
+		}
 		for j, w := range m.Weights {
-			name := form.Names[j]
+			name := set.Names[j]
 			v := w * scaled[j]
-			if first && form.HistoryFeatures[name] {
-				history += v // placeholders for a first starter: report together
+			if g, ok := inGroup(name); ok {
+				grouped[g] += v
 				continue
 			}
-			text := form.Describe[name]
-			if yn, ok := form.YesNo[name]; ok {
+			text := set.Describe[name]
+			if yn, ok := set.YesNo[name]; ok {
 				text = yn[int(f[j])]
 			}
 			cs = append(cs, contrib{text, v})
 		}
-		if first {
-			cs = append(cs, contrib{"no earlier run in our data (all form factors together)", history})
+		for g, v := range grouped {
+			cs = append(cs, contrib{set.YesNo[g][1] + " (all its history factors together)", v})
 		}
 		sort.Slice(cs, func(a, b int) bool { return math.Abs(cs[a].v) > math.Abs(cs[b].v) })
 		for _, c := range cs[:min(3, len(cs))] {

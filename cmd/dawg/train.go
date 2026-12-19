@@ -27,6 +27,7 @@ const (
 // savedModel is what dawg train writes and dawg explain reads.
 type savedModel struct {
 	Features     []string
+	PFData       string // Punting Form folder the features came from, "" if none
 	Scaler       form.Scaler
 	Weights      []float64 // form model, one per feature
 	BlendForm    float64   // blend weight on ln(form chance)
@@ -44,10 +45,10 @@ type usableRace struct {
 	bsp    []float64
 }
 
-func prepare(races []store.Race, feats [][][]float64) []usableRace {
+func prepare(races []store.Race, feats [][][]float64, usable []bool) []usableRace {
 	var out []usableRace
 	for i, r := range races {
-		if r.Date < warmupEnd || r.Locked() || len(r.Runners) < 2 {
+		if r.Date < warmupEnd || r.Locked() || len(r.Runners) < 2 || !usable[i] {
 			continue
 		}
 		w := r.Winner()
@@ -82,40 +83,19 @@ func (m savedModel) blendChances(feats [][]float64, off []float64) []float64 {
 	return model.Blend(m.formChances(feats), model.FairChances(off), m.BlendForm, m.BlendMarket)
 }
 
-func train(args []string) error {
-	fs := flag.NewFlagSet("train", flag.ExitOnError)
-	in := fs.String("in", "data/races.gob", "races saved by dawg load")
-	out := fs.String("out", "data/model.json", "where to save the fitted model")
-	states := fs.String("states", "NSW,VIC", "states to test and bet on (the model is fitted on all states)")
-	commission := fs.Float64("commission", 0.08, "Betfair commission on winnings (check your account's rate)")
-	minEdge := fs.Float64("min-edge", 0.05, "smallest edge, after commission, worth betting")
-	fs.Parse(args)
+// fitted is a form model and its blends, fitted on periods A and B.
+type fitted struct {
+	m     savedModel
+	bwBSP []float64 // blend weights with BSP in place of the scheduled-start price
+}
 
-	races, err := store.Load(*in)
-	if err != nil {
-		return err
-	}
-	feats := form.Build(races)
-	all := prepare(races, feats)
-
-	var fitA, fitB, test []usableRace
-	for _, u := range all {
-		switch {
-		case u.race.Date < blendFrom:
-			fitA = append(fitA, u)
-		case u.race.Date < testFrom:
-			fitB = append(fitB, u)
-		default:
-			test = append(test, u)
-		}
-	}
-
-	// Step 1: fit the form model on period A.
+// fitForm fits the form model on fitA and the blends on fitB.
+func fitForm(fitA, fitB []usableRace, names []string) fitted {
 	var rows [][]float64
 	for _, u := range fitA {
 		rows = append(rows, u.feats...)
 	}
-	m := savedModel{Features: form.Names, Scaler: form.FitScaler(rows), FittedBefore: blendFrom}
+	m := savedModel{Features: names, Scaler: form.FitScaler(rows), FittedBefore: blendFrom}
 	toModel := func(us []usableRace) []model.Race {
 		out := make([]model.Race, len(us))
 		for i, u := range us {
@@ -127,9 +107,8 @@ func train(args []string) error {
 		}
 		return out
 	}
-	m.Weights = model.Fit(toModel(fitA), len(form.Names), model.FitOptions{Steps: 50})
+	m.Weights = model.Fit(toModel(fitA), len(names), model.FitOptions{Steps: 50})
 
-	// Step 2: fit the blend on period B, using the form model's chances.
 	blendRaces := func(us []usableRace, market func(usableRace) []float64) []model.Race {
 		out := make([]model.Race, len(us))
 		for i, u := range us {
@@ -143,12 +122,72 @@ func train(args []string) error {
 		}
 		return out
 	}
-	offOf := func(u usableRace) []float64 { return model.FairChances(u.off) }
-	bspOf := func(u usableRace) []float64 { return model.FairChances(u.bsp) }
 	bw := model.Fit(blendRaces(fitB, offOf), 2, model.FitOptions{Steps: 50})
 	m.BlendForm, m.BlendMarket = bw[0], bw[1]
-	bwBSP := model.Fit(blendRaces(fitB, bspOf), 2, model.FitOptions{Steps: 50})
+	return fitted{m: m, bwBSP: model.Fit(blendRaces(fitB, bspOf), 2, model.FitOptions{Steps: 50})}
+}
 
+func offOf(u usableRace) []float64 { return model.FairChances(u.off) }
+func bspOf(u usableRace) []float64 { return model.FairChances(u.bsp) }
+
+// firstFeatures keeps only the first n features of every runner.
+func firstFeatures(us []usableRace, n int) []usableRace {
+	out := make([]usableRace, len(us))
+	for i, u := range us {
+		u.feats = make([][]float64, len(us[i].feats))
+		for j, f := range us[i].feats {
+			u.feats[j] = f[:n]
+		}
+		out[i] = u
+	}
+	return out
+}
+
+func train(args []string) error {
+	fs := flag.NewFlagSet("train", flag.ExitOnError)
+	in := fs.String("in", "data/races.gob", "races saved by dawg load")
+	out := fs.String("out", "data/model.json", "where to save the fitted model")
+	pfDir := fs.String("pf", "", "also use Punting Form results saved here (e.g. data/pf); only races with a result for every runner are used")
+	states := fs.String("states", "NSW,VIC", "states to test and bet on (the model is fitted on all states)")
+	commission := fs.Float64("commission", 0.08, "Betfair commission on winnings (check your account's rate)")
+	minEdge := fs.Float64("min-edge", 0.05, "smallest edge, after commission, worth betting")
+	fs.Parse(args)
+
+	races, err := store.Load(*in)
+	if err != nil {
+		return err
+	}
+	built, err := buildFeatures(races, *pfDir)
+	if err != nil {
+		return err
+	}
+	all := prepare(races, built.feats, built.usable)
+
+	var fitA, fitB, test []usableRace
+	for _, u := range all {
+		switch {
+		case u.race.Date < blendFrom:
+			fitA = append(fitA, u)
+		case u.race.Date < testFrom:
+			fitB = append(fitB, u)
+		default:
+			test = append(test, u)
+		}
+	}
+	if len(fitA) == 0 || len(fitB) == 0 {
+		return fmt.Errorf("not enough races to fit: %d in 2021-01 to 2024-05, %d in 2024-06 to 2025-05", len(fitA), len(fitB))
+	}
+
+	// Steps 1 and 2: fit the form model on period A and the blend on B.
+	fit := fitForm(fitA, fitB, built.set.Names)
+	m, bwBSP := fit.m, fit.bwBSP
+	m.PFData = *pfDir
+	var base *fitted // Betfair features only, on the same races
+	if *pfDir != "" {
+		n := len(form.Names)
+		b := fitForm(firstFeatures(fitA, n), firstFeatures(fitB, n), form.Names)
+		base = &b
+	}
 	// Step 3: score on the test period, in the chosen states.
 	want := map[string]bool{}
 	for _, s := range strings.Split(*states, ",") {
@@ -165,15 +204,25 @@ func train(args []string) error {
 	if len(scored) == 0 {
 		return fmt.Errorf("no test races in %s", *states)
 	}
-	ll := func(get func(usableRace) []float64) float64 {
-		p := make([]eval.Prediction, len(scored))
-		for i, u := range scored {
+	llOf := func(us []usableRace, get func(usableRace) []float64) float64 {
+		p := make([]eval.Prediction, len(us))
+		for i, u := range us {
 			p[i] = eval.Prediction{Chances: get(u), Winner: u.winner}
 		}
 		return eval.LogLoss(p)
 	}
+	ll := func(get func(usableRace) []float64) float64 { return llOf(scored, get) }
+	var baseScored []usableRace
+	if base != nil {
+		baseScored = firstFeatures(scored, len(form.Names))
+	}
 
-	fmt.Println("FORM MODEL FROM BETFAIR DATA")
+	if *pfDir == "" {
+		fmt.Println("FORM MODEL FROM BETFAIR DATA")
+	} else {
+		fmt.Println("FORM MODEL FROM BETFAIR DATA + PUNTING FORM RESULTS")
+		fmt.Println(built.summary)
+	}
 	fmt.Printf("form model fitted on %d races (2021-01 to 2024-05, all states)\n", len(fitA))
 	fmt.Printf("blend fitted on %d races (2024-06 to 2025-05, all states)\n", len(fitB))
 	fmt.Printf("tested on %d races (2025-06 to 2026-05, %s); locked period untouched\n\n", len(scored), *states)
@@ -186,8 +235,17 @@ func train(args []string) error {
 		}
 		return c
 	}))
-	fmt.Printf("  form model alone                   %.4f\n", ll(func(u usableRace) []float64 { return m.formChances(u.feats) }))
+	if base != nil {
+		fmt.Printf("  form, Betfair features only        %.4f\n", llOf(baseScored, func(u usableRace) []float64 { return base.m.formChances(u.feats) }))
+		fmt.Printf("  form, with Punting Form            %.4f\n", ll(func(u usableRace) []float64 { return m.formChances(u.feats) }))
+	} else {
+		fmt.Printf("  form model alone                   %.4f\n", ll(func(u usableRace) []float64 { return m.formChances(u.feats) }))
+	}
 	fmt.Printf("  market at scheduled start          %.4f\n", ll(offOf))
+	if base != nil {
+		fmt.Printf("  blend, Betfair features only       %.4f   weights form %.3f, market %.3f\n",
+			llOf(baseScored, func(u usableRace) []float64 { return base.m.blendChances(u.feats, u.off) }), base.m.BlendForm, base.m.BlendMarket)
+	}
 	fmt.Printf("  blend: form + scheduled start      %.4f   weights form %.3f, market %.3f\n",
 		ll(func(u usableRace) []float64 { return m.blendChances(u.feats, u.off) }), m.BlendForm, m.BlendMarket)
 	fmt.Printf("  BSP                                %.4f\n", ll(bspOf))
@@ -195,44 +253,31 @@ func train(args []string) error {
 		ll(func(u usableRace) []float64 {
 			return model.Blend(m.formChances(u.feats), model.FairChances(u.bsp), bwBSP[0], bwBSP[1])
 		}), bwBSP[0], bwBSP[1])
+	if base != nil {
+		fmt.Println("  Go/stop: the blend with Punting Form must beat BSP, or its BSP return below")
+		fmt.Println("  must be above 0% by more than two ± margins. If neither, don't pay for more.")
+	}
 
 	fmt.Println("\nWhat the form model learned (features rescaled, so weights compare directly):")
-	order := make([]int, len(form.Names))
+	order := make([]int, len(m.Features))
 	for i := range order {
 		order[i] = i
 	}
 	sort.Slice(order, func(a, b int) bool { return math.Abs(m.Weights[order[a]]) > math.Abs(m.Weights[order[b]]) })
 	for _, j := range order {
-		fmt.Printf("  %+.3f  %-16s %s\n", m.Weights[j], form.Names[j], form.Describe[form.Names[j]])
+		fmt.Printf("  %+.3f  %-16s %s\n", m.Weights[j], m.Features[j], built.set.Describe[m.Features[j]])
 	}
 	fmt.Println("  + means more of it raises the chance of winning; − lowers it.")
 
 	// Step 4: betting simulation, $1 flat stakes.
-	var atOff, atBSP []eval.Bet
-	for _, u := range scored {
-		c := m.blendChances(u.feats, u.off)
-		for i := range c {
-			if !stake.IsValue(c[i], u.off[i], *commission, *minEdge) {
-				continue
-			}
-			won := i == u.winner
-			atOff = append(atOff, eval.Bet{Odds: u.off[i], BSP: u.bsp[i], Stake: 1, Won: won})
-			atBSP = append(atBSP, eval.Bet{Odds: u.bsp[i], BSP: u.bsp[i], Stake: 1, Won: won})
-		}
-	}
 	fmt.Printf("\nBetting the blend on the test races: $1 a bet when the edge at the scheduled-start\n")
 	fmt.Printf("price is above %.0f%% after %.0f%% commission\n", 100**minEdge, 100**commission)
-	for _, r := range []struct {
-		name string
-		bets []eval.Bet
-	}{{"take best price at scheduled start", atOff}, {"take BSP (the honest check)", atBSP}} {
-		pr := eval.Profit(r.bets, *commission)
-		fmt.Printf("  %-36s bets %6d   profit $%8.2f   return %+6.2f%% (± %.2f%%)\n",
-			r.name, len(r.bets), pr.Profit, 100*pr.ROI, 100*roiSpread(r.bets, *commission))
+	if base != nil {
+		fmt.Println("Betfair features only:")
+		printBets(base.m, baseScored, *commission, *minEdge)
+		fmt.Println("With Punting Form:")
 	}
-	b := eval.BeatBSP(atOff)
-	fmt.Printf("  scheduled-start price vs BSP on these bets: %+.2f%% on average, longer %.0f%% of the time\n",
-		100*b.AvgEdge, 100*b.ShareBeat)
+	printBets(m, scored, *commission, *minEdge)
 	fmt.Println("  ± is one standard error: a return within about two of these of 0% could be luck.")
 
 	data, err := json.MarshalIndent(m, "", "  ")
@@ -244,4 +289,32 @@ func train(args []string) error {
 	}
 	fmt.Printf("\nsaved the model to %s\n", *out)
 	return nil
+}
+
+// printBets bets the blend at $1 whenever it sees value at the scheduled-start
+// price, and prints the return at that price and at BSP.
+func printBets(m savedModel, us []usableRace, commission, minEdge float64) {
+	var atOff, atBSP []eval.Bet
+	for _, u := range us {
+		c := m.blendChances(u.feats, u.off)
+		for i := range c {
+			if !stake.IsValue(c[i], u.off[i], commission, minEdge) {
+				continue
+			}
+			won := i == u.winner
+			atOff = append(atOff, eval.Bet{Odds: u.off[i], BSP: u.bsp[i], Stake: 1, Won: won})
+			atBSP = append(atBSP, eval.Bet{Odds: u.bsp[i], BSP: u.bsp[i], Stake: 1, Won: won})
+		}
+	}
+	for _, r := range []struct {
+		name string
+		bets []eval.Bet
+	}{{"take best price at scheduled start", atOff}, {"take BSP (the honest check)", atBSP}} {
+		pr := eval.Profit(r.bets, commission)
+		fmt.Printf("  %-36s bets %6d   profit $%8.2f   return %+6.2f%% (± %.2f%%)\n",
+			r.name, len(r.bets), pr.Profit, 100*pr.ROI, 100*roiSpread(r.bets, commission))
+	}
+	b := eval.BeatBSP(atOff)
+	fmt.Printf("  scheduled-start price vs BSP on these bets: %+.2f%% on average, longer %.0f%% of the time\n",
+		100*b.AvgEdge, 100*b.ShareBeat)
 }

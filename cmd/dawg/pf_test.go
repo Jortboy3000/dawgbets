@@ -96,7 +96,7 @@ func TestPFCheck(t *testing.T) {
 
 func TestPFName(t *testing.T) {
 	for in, want := range map[string]string{"Alpha (NZ)": "ALPHA", "O'Bravo": "OBRAVO", "  st. kilda  ": "STKILDA", "Gr8 One": "GR8ONE"} {
-		if got := pfName(in); got != want {
+		if got := pf.Name(in); got != want {
 			t.Errorf("%q: %q, want %q", in, got, want)
 		}
 	}

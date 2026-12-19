@@ -199,8 +199,11 @@ It prints the meetings it found, one meeting's results, and a RESULT line.
 hours; stop it with Ctrl+C and run it again to carry on where it left off):
 
 ```powershell
-.\dawg.exe pf download -from 2021-01-01
+.\dawg.exe pf download -from 2020-01-01
 ```
+
+2020 is only used to build up each horse's, jockey's and trainer's history;
+fitting starts in 2021, as it does for the Betfair-only model.
 
 Replies are saved unchanged in `data/pf/meetings/` and `data/pf/results/`.
 
@@ -214,6 +217,26 @@ It shows, by state, how many Betfair runners have a Punting Form result
 (matched by date, race number and horse name), the tracks with the most misses
 and some examples. The go/stop check is 97% or more. Paste the output back.
 
+**5. Train with the Punting Form features:**
+
+```powershell
+.\dawg.exe train -pf data/pf
+```
+
+It fits two models on exactly the same races, one with only the Betfair
+features and one with the Punting Form features added, and shows them side
+by side, so you can see what Punting Form adds. Only races where every runner
+has a Punting Form result are used. The features it adds: margin and finishing
+place last start, average margin over the last 3, where the horse settled in
+running, barrier (and barrier in sprints), weight against the race average,
+apprentice claim, jockey and trainer win rates, step up or down in class, wet
+track, how the horse goes on wet tracks, and first-up. Each is worked out only
+from earlier days' results.
+
+`dawg explain` then explains races with the Punting Form features too. Paste
+the train output back: the go/stop line at the end of the log-loss table
+says what counts as a pass.
+
 ## Layout
 
 | Folder | What it does |
@@ -225,6 +248,7 @@ and some examples. The go/stop check is 97% or more. Paste the output back.
 | `internal/betfair/` | Reads Betfair's monthly price files |
 | `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
 | `internal/bfapi/` | Betfair API client: log in, keep the session alive, read markets (never bets) |
+| `internal/pfform/` | Turns Punting Form results into features (barrier, margins, jockey, class, wet track) |
 | `internal/pf/` | Punting Form API client: meetings lists and results (never prints the key) |
 | `internal/logbook/` | The files `dawg collect` writes, and reading them back into races |
 | `internal/stream/` | Reads Betfair's historical stream files (.tar, .bz2) |

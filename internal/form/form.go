@@ -234,6 +234,9 @@ type Scaler struct {
 // FitScaler works out each feature's average and spread.
 func FitScaler(rows [][]float64) Scaler {
 	n := len(Names)
+	if len(rows) > 0 {
+		n = len(rows[0])
+	}
 	s := Scaler{Mean: make([]float64, n), SD: make([]float64, n)}
 	for _, r := range rows {
 		for j, v := range r {

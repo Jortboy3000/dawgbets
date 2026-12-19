@@ -271,21 +271,6 @@ func hasPositions(res []pf.Results) bool {
 	return false
 }
 
-// pfName makes a horse name comparable between Punting Form and Betfair:
-// capitals and digits only, with any "(NZ)" style suffix dropped.
-func pfName(s string) string {
-	if i := strings.Index(s, "("); i > 0 {
-		s = s[:i]
-	}
-	var b strings.Builder
-	for _, c := range strings.ToUpper(s) {
-		if (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
-			b.WriteRune(c)
-		}
-	}
-	return b.String()
-}
-
 // pfRun is one runner's result with its meeting's details.
 type pfRun struct {
 	Date, Track, State string
@@ -293,45 +278,17 @@ type pfRun struct {
 	Runner             pf.Runner
 }
 
-// loadPF reads every saved results file, with the track's state from the
-// saved meetings lists.
+// loadPF reads every saved results file, flattened to one entry per runner.
 func loadPF(dir string) ([]pfRun, error) {
-	state := map[int]string{}
-	lists, _ := filepath.Glob(filepath.Join(dir, "meetings", "*.json"))
-	for _, name := range lists {
-		body, err := os.ReadFile(name)
-		if err != nil {
-			return nil, err
-		}
-		ms, err := pf.ParseMeetings(body)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %v", name, err)
-		}
-		for _, m := range ms {
-			st := m.Track.State
-			if st == "" && strings.HasPrefix(strings.ToUpper(m.Track.Country), "N") {
-				st = "NZ"
-			}
-			state[m.MeetingID] = st
-		}
+	saved, err := pf.LoadDir(dir)
+	if err != nil {
+		return nil, err
 	}
-	files, _ := filepath.Glob(filepath.Join(dir, "results", "*.json"))
-	sort.Strings(files)
 	var runs []pfRun
-	for _, name := range files {
-		body, err := os.ReadFile(name)
-		if err != nil {
-			return nil, err
-		}
-		res, err := pf.ParseResults(body)
-		if err != nil {
-			return nil, fmt.Errorf("%s: %v", name, err)
-		}
-		for _, r := range res {
-			for _, race := range r.Races {
-				for _, x := range race.Runners {
-					runs = append(runs, pfRun{Date: pf.Day(r.MeetingDate), Track: r.Track, State: state[r.MeetingID], Race: race, Runner: x})
-				}
+	for _, r := range saved.Meetings {
+		for _, race := range r.Races {
+			for _, x := range race.Runners {
+				runs = append(runs, pfRun{Date: pf.Day(r.MeetingDate), Track: r.Track, State: saved.State[r.MeetingID], Race: race, Runner: x})
 			}
 		}
 	}
@@ -339,7 +296,7 @@ func loadPF(dir string) ([]pfRun, error) {
 }
 
 func pfKey(date string, race int, name string) string {
-	return date + "|" + strconv.Itoa(race) + "|" + pfName(name)
+	return date + "|" + strconv.Itoa(race) + "|" + pf.Name(name)
 }
 
 // pfMatch reports how many Betfair runners have a Punting Form result.

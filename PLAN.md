@@ -321,6 +321,14 @@ Same method as the Kash test: fit on races before June 2025, test on June 2025 t
 - The API key is read from the PF_API_KEY environment variable and never printed, saved or shown in errors.
 - Tested against a fake server built from Punting Form's published docs. **Not yet run against the real API.** Two things are guesses: the field names for distance and class in results (both likely names are read), and whether past dates work at all (that's what `check` is for).
 
+### Punting Form features built (`dawg train -pf`, Phase 5 with full form)
+- 15 features from Punting Form's results, added to the 16 from Betfair's files: last-start margin and place, average margin over 3 starts, settling position in running, barrier (and barrier in races of 1,300 m or less), weight against the race average, apprentice claim, jockey and trainer win rates (pulled towards 10% when they have few rides), step up in class, wet track, how the horse goes wet against dry, and first-up.
+- No look-ahead: each day's features come only from earlier days. A test changes a later result and checks that no earlier feature moves. One small caveat: the track condition is the one recorded with the result, which is usually the one announced before the race.
+- Horses are followed by Punting Form's runner id, so name reuse and imports don't matter for these features.
+- Only races where every runner has a Punting Form result are used, and the Betfair-only model is fitted on the same races, so the comparison shows only what Punting Form adds.
+- Tested on a made-up world where barrier matters and the market ignores it: the Punting Form model found it (barrier had the largest negative weight, and the blend beat BSP), and the Betfair-only model didn't. Plain `dawg train` on the real data gives exactly the same numbers as before.
+- **Go/stop, set before seeing the real data:** the blend with Punting Form must beat BSP's log-loss on the test year (BSP was 1.7488 on NSW/VIC), or its value bets must return more than 0% at BSP by over two standard errors. If neither, don't pay for a second month.
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs form data: see "Next data: the plan".

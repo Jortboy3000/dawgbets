@@ -14,6 +14,9 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -268,4 +271,64 @@ func Day(s string) string {
 		return s[:10]
 	}
 	return s
+}
+
+// Saved is everything dawg pf download saved: each meeting's results, and
+// the state of each meeting's track (NZ for New Zealand) from the meetings
+// lists.
+type Saved struct {
+	Meetings []Results
+	State    map[int]string // by meeting id
+}
+
+// LoadDir reads the meetings/ and results/ folders under dir.
+func LoadDir(dir string) (Saved, error) {
+	s := Saved{State: map[int]string{}}
+	lists, _ := filepath.Glob(filepath.Join(dir, "meetings", "*.json"))
+	for _, name := range lists {
+		body, err := os.ReadFile(name)
+		if err != nil {
+			return s, err
+		}
+		ms, err := ParseMeetings(body)
+		if err != nil {
+			return s, fmt.Errorf("%s: %v", name, err)
+		}
+		for _, m := range ms {
+			st := m.Track.State
+			if st == "" && strings.HasPrefix(strings.ToUpper(m.Track.Country), "N") {
+				st = "NZ"
+			}
+			s.State[m.MeetingID] = st
+		}
+	}
+	files, _ := filepath.Glob(filepath.Join(dir, "results", "*.json"))
+	sort.Strings(files)
+	for _, name := range files {
+		body, err := os.ReadFile(name)
+		if err != nil {
+			return s, err
+		}
+		res, err := ParseResults(body)
+		if err != nil {
+			return s, fmt.Errorf("%s: %v", name, err)
+		}
+		s.Meetings = append(s.Meetings, res...)
+	}
+	return s, nil
+}
+
+// Name makes a horse name comparable between Punting Form and Betfair:
+// capitals and digits only, with any "(NZ)" style suffix dropped.
+func Name(s string) string {
+	if i := strings.Index(s, "("); i > 0 {
+		s = s[:i]
+	}
+	var b strings.Builder
+	for _, c := range strings.ToUpper(s) {
+		if (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') {
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
 }

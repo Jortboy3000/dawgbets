@@ -201,6 +201,12 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Go/stop result: stop, for Betfair-only data.** As expected, an edge needs information the market underuses, which these files don't have: barrier, jockey and trainer, track condition, sectionals, stewards' reports.
 - **Fitting fix:** the first fitting method (fixed-size steps) bounced around without settling on these features and gave nonsense. It was replaced with Newton's method, which settles in 2 passes. Tests still pass, and the Kash result is unchanged.
 
+### Betfair historical price movement data (checked)
+- **Free "Basic" tier:** the last traded price every minute, no volumes, for every Australian race since 2016. Needs a Betfair account login; you "buy" each month at $0. Files are TAR archives of compressed JSON stream messages, all readable with Go's standard library.
+- **Paid tiers:** "Advanced" (prices and volumes every second, top 3 prices) and "Pro" (every 50 ms, full ladder). Australian customers ask automation@betfair.com.au about Pro.
+- **Blocked from the cloud:** Betfair refuses connections from the cloud machine's US location. Downloading this data, and later live betting through the Betfair API, must run from your PC in Australia.
+- **Why it's worth it:** traded prices at set times (60, 30, 10, 5, 1 minutes before the jump) fix the "could you really get that price?" problem, since a traded price means money was matched there. Price moves (horses firming or drifting) are also a candidate edge to test.
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs Punting Form data.

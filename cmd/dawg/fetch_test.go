@@ -91,3 +91,20 @@ func TestFetchDownloadsAndSkips(t *testing.T) {
 		t.Fatalf("run with -kash downloaded %d files, want 2", hits)
 	}
 }
+
+func TestFindMatching(t *testing.T) {
+	page := `<a href="../assets/Top5_Model_Results_2025.csv">x</a>
+<a href="../assets/Top5_Model_Results_2026_01.csv">x</a>
+<a href="../assets/Hub_Tipster_Results_2024_05-12.csv">x</a>
+<a href="../assets/Hub_Tipster_Results_2025.csv">x</a>
+<a href="../assets/Hub_Tipster_Results_2026-01.csv">x</a>
+<a href="../assets/Kash_Model_Results_2025.csv">x</a>`
+	top5, _ := findMatching("https://example.com/data/dataListing/", page, top5Pattern)
+	tips, _ := findMatching("https://example.com/data/dataListing/", page, tipsPattern)
+	if len(top5) != 2 || top5[0] != "https://example.com/data/assets/Top5_Model_Results_2025.csv" {
+		t.Errorf("top5: %v", top5)
+	}
+	if len(tips) != 3 {
+		t.Errorf("tipsters: %v", tips)
+	}
+}

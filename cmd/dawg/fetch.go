@@ -20,6 +20,8 @@ const dataListing = "https://betfair-datascientists.github.io/data/dataListing/"
 var (
 	pricePattern = regexp.MustCompile(`^ANZ_Thoroughbreds_\d{4}(_\d{2})?\.(zip|csv)$`)
 	kashPattern  = regexp.MustCompile(`^Kash_Model_Results_\d{4}(_\d{2})?\.csv$`)
+	top5Pattern  = regexp.MustCompile(`^Top5_Model_Results_\d{4}(_\d{2})?\.csv$`)
+	tipsPattern  = regexp.MustCompile(`^Hub_Tipster_Results_\d{4}[-_][0-9-]+\.csv$|^Hub_Tipster_Results_\d{4}\.csv$`)
 	hrefPattern  = regexp.MustCompile(`href="([^"]+)"`)
 )
 
@@ -33,6 +35,10 @@ func fetch(args []string) error {
 	raw := fs.String("raw", "data/raw", "folder for the price files")
 	kashDir := fs.String("kash-dir", "data/kash", "folder for the Kash ratings")
 	withKash := fs.Bool("kash", false, "also download the Kash model ratings (about 125 MB)")
+	top5Dir := fs.String("top5-dir", "data/top5", "folder for the Top 5 model ratings")
+	withTop5 := fs.Bool("top5", false, "also download the Top 5 model ratings")
+	tipsDir := fs.String("tipsters-dir", "data/tipsters", "folder for the Hub tipster results")
+	withTips := fs.Bool("tipsters", false, "also download the Hub tipster results")
 	force := fs.Bool("force", false, "download every file again")
 	fs.Parse(args)
 
@@ -58,7 +64,49 @@ func fetch(args []string) error {
 			return err
 		}
 	}
+	for _, extra := range []struct {
+		want    bool
+		pattern *regexp.Regexp
+		dir     string
+		what    string
+	}{{*withTop5, top5Pattern, *top5Dir, "Top 5"}, {*withTips, tipsPattern, *tipsDir, "tipster"}} {
+		if !extra.want {
+			continue
+		}
+		files, err := findMatching(*listing, string(page), extra.pattern)
+		if err != nil {
+			return err
+		}
+		fmt.Printf("found %d %s files\n", len(files), extra.what)
+		if err := download(client, files, extra.dir, *force); err != nil {
+			return err
+		}
+	}
 	return nil
+}
+
+// findMatching picks the links whose file name matches pattern, as full
+// addresses sorted by file name.
+func findMatching(base, page string, pattern *regexp.Regexp) ([]string, error) {
+	b, err := url.Parse(base)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	var out []string
+	for _, m := range hrefPattern.FindAllStringSubmatch(page, -1) {
+		ref, err := url.Parse(m[1])
+		if err != nil {
+			continue
+		}
+		full := b.ResolveReference(ref).String()
+		if !seen[full] && pattern.MatchString(path.Base(ref.Path)) {
+			seen[full] = true
+			out = append(out, full)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return path.Base(out[i]) < path.Base(out[j]) })
+	return out, nil
 }
 
 // findFiles picks the price and Kash file links out of the listing page and

@@ -49,6 +49,7 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 |---|---|---|
 | Betfair monthly price files | Prices, BSP, matched money, results, AU/NZ from 2020 | Loaded and tested: the market is very hard to beat with it |
 | Betfair Kash ratings | A public model's rated price for every runner | Tested: adds nothing |
+| Betfair Top 5 model and Hub tipster results | Ranks of each race's top 5 horses since 2019; experts' tips since May 2024 | Tested: add nothing, and backing them loses at BSP |
 | Betfair historical stream, Basic tier | Last traded price every minute before the jump | Reader built (`dawg moves`); download on your PC |
 | Betfair API runner details | Barrier, jockey, trainer, weight, form, sire, dam for upcoming races | Logger built (`dawg collect`); runs on your PC from approval day. Builds history only going forward |
 
@@ -56,7 +57,6 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 
 | Source | What it gives | Effort |
 |---|---|---|
-| Betfair's other free rating files: Top 5 model (18 files) and Hub tipster results (9 files) | More public opinions on every runner | Small: the same test as Kash, in the cloud |
 | Open-Meteo weather archive | Hourly rain, wind and temperature for any place, back decades. Free for non-commercial use, no key | Small, but its host isn't on this cloud environment's allow list: either add it, or run on your PC. Weather mostly acts through track condition, so expect little |
 | Racing Queensland open data web service | Queensland race fields with jockey, trainer and weight, track rating, class, gear changes and stewards' summaries | Medium. Queensland only, and its documentation shows no finishing positions or margins, so it can't replace form history |
 | Punting Form free plan | Form guide and speed maps on the website, Saturday city ratings | Reading only, no API. Fine for checking races by hand |
@@ -70,7 +70,7 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 - SmartPunters historical bookmaker odds: from A$0.20 a day per bookmaker (results and opening/closing odds) to $1.20 (every price move).
 - The Racing API (UK-based) lists an Australian add-on, but it's marked "currently unavailable".
 
-**Bottom line:** no free source gives NSW/VIC form history (margins, barriers, class, track condition) that we're allowed to store. The free path is: test the remaining Betfair ratings now, collect runner details from the Betfair API going forward, and add weather cheaply. For the form history itself, the realistic route is still one paid month of Punting Form.
+**Bottom line:** no free source gives NSW/VIC form history (margins, barriers, class, track condition) that we're allowed to store. Betfair's free ratings and tips are all tested and add nothing. The free path left is: collect runner details from the Betfair API going forward, and add weather cheaply. For the form history itself, the realistic route is still one paid month of Punting Form.
 
 **Confirmed in Phase 0:** plain CSV files from `betfair-datascientists.github.io/data/dataListing/`, one row per runner. They have BSP, matched prices before and during the race, and the best back and lay prices at the scheduled start. They do **not** have prices at set times before the jump (say 30 or 10 minutes out); for that, Betfair sells historical stream data at `historicdata.betfair.com`.
 
@@ -268,6 +268,13 @@ Step A alone is too slow: about 1,700 city races a year, so it would take years 
 - **Kash adds nothing the market doesn't already know.** The fitted blend puts a weight of 0.02 on Kash and 1.0 on the market, and its log-loss equals the market's (1.7902). The ratings are public, so the market has already priced them in.
 - **A betting result that looks good but shouldn't be trusted:** betting where the blend saw value at the scheduled-start price returned +20% on 1,694 bets, but with a standard error of ±13%, so it could easily be luck. The same bets taken at BSP lost 7.8%. Those prices were 33% longer than BSP on average and longer 91% of the time, against 2% shorter for runners in general. So the test mostly picked thin markets where the price shown at the scheduled start probably couldn't really be taken in any size. The files don't say how much money was available at those prices.
 - **Lesson for the backtests:** a value test is only as good as the price we assume we could take. Results at BSP are the honest benchmark until we have prices with the amounts available.
+
+### Betfair Hub's Top 5 model and tipsters (`dawg signals`, tested December 2026)
+Same method as the Kash test: fit on races before June 2025, test on June 2025 to May 2026, locked period left out.
+- **Top 5 model (ranks its top 5 horses in about 131,000 races since 2019): adds nothing.** Adding its ranks to the scheduled-start market changes log-loss by 0.0001 (1.7719 to 1.7718, 16,297 test races). Every rank's weight is near zero, and slightly negative. Backing every rank-1 horse at BSP returned −7.6% (±1.8%), and ranks 2 to 5 did the same or worse. NSW/VIC only: the same.
+- **Hub tipsters (8,670 Australian thoroughbred back-to-win tips since May 2024): add nothing, and lose.** Adding tips makes log-loss slightly worse (1.8069 to 1.8073). Backing every tipped horse at BSP returned −12.0% (±3.4%) on the test races, and best bets −8.9% (±5.6%). Of the 15 tipsters with 100 or more tips, none is clearly ahead: the best is +2.6% (±9.9%), and several lose 20% or more. Tipped horses lose a little more than average, which suggests published tips push prices shorter.
+- **The thin-market trap again:** betting the blend's "value" looked like +22% at scheduled-start prices (Top 5), but −7% at BSP. The prices were 34% longer than BSP on average.
+- **Conclusion:** none of Betfair's free ratings or tips beat the market: Kash, Top 5 or tipsters. That closes the free-ratings path.
 
 ### Form built from the Betfair files (Phase 5, free-data version)
 `dawg train` builds 16 form features for every runner from its earlier runs in the Betfair files (days since last run, past market chances, placings, how short it traded in-running, distance change, track history, saddlecloth). The form model is fitted on 2021-01 to 2024-05, the blend on 2024-06 to 2025-05, and both are tested on 2025-06 to 2026-05 in NSW and VIC (8,830 races).

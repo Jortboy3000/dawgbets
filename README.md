@@ -63,6 +63,10 @@ go run ./cmd/dawg baseline -states NSW,VIC
 market. Download the ratings into `data/kash/` first with
 `go run ./cmd/dawg fetch -kash`.
 
+`go run ./cmd/dawg signals -source top5` (or `-source tipsters`) tests Betfair
+Hub's free Top 5 model ranks, or its tipsters' tips, against the market in the
+same way. Download them first with `go run ./cmd/dawg fetch -top5 -tipsters`.
+
 `go run ./cmd/dawg train` builds each horse's form from its earlier runs in the
 Betfair files, fits the form model and the blend with the market, tests them on
 June 2025 to May 2026, and saves the model to `data/model.json`.

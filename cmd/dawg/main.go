@@ -35,6 +35,8 @@ func main() {
 		run(baseline(os.Args[2:]))
 	case "ratings":
 		run(ratingsTest(os.Args[2:]))
+	case "signals":
+		run(signals(os.Args[2:]))
 	case "train":
 		run(train(os.Args[2:]))
 	case "explain":
@@ -62,6 +64,7 @@ commands:
   load       read the Betfair price files into data/races.gob
   baseline   score the market itself (Phase 3)
   ratings    test Betfair's free Kash ratings against the market
+  signals    test Betfair's free Top 5 model ranks or Hub tipster tips against the market
   train      fit the form model and blend, and test them
   explain    show why the model rates each horse as it does, for one race
   scope      how many races there are, and how much money is matched in them

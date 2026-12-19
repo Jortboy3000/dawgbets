@@ -2,7 +2,9 @@
 //
 // Usage:
 //
-//	dawg demo     walk one made-up race through every step of the model
+//	dawg demo       walk one made-up race through every step of the model
+//	dawg load       read the Betfair price files into data/races.gob
+//	dawg baseline   score the market itself (Phase 3)
 //
 // More commands (load, train, backtest, explain, live) arrive with later phases.
 package main
@@ -20,6 +22,10 @@ func main() {
 	switch os.Args[1] {
 	case "demo":
 		demo()
+	case "load":
+		run(load(os.Args[2:]))
+	case "baseline":
+		run(baseline(os.Args[2:]))
 	default:
 		usage()
 		os.Exit(2)
@@ -30,5 +36,14 @@ func usage() {
 	fmt.Fprintln(os.Stderr, `usage: dawg <command>
 
 commands:
-  demo    walk one made-up race through every step of the model`)
+  demo       walk one made-up race through every step of the model
+  load       read the Betfair price files into data/races.gob
+  baseline   score the market itself (Phase 3)`)
+}
+
+func run(err error) {
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "error:", err)
+		os.Exit(1)
+	}
 }

@@ -1,6 +1,6 @@
 # dawgbets: Australian horse racing value model
 
-**Status:** Phase 0 started. The core maths (Phase 2 tools, model, blend, staking) is built and tested on made-up data; no real data loaded yet.
+**Status:** Phases 0 to 3 done in the cloud on real Betfair data. Next: Punting Form (Phase 4). See Progress near the end.
 **Language:** Go, using only its standard library (no outside packages).
 **Goal:** find win bets where the model's chance for a horse is better than the Betfair odds imply, and prove the edge is real before staking real money.
 
@@ -34,13 +34,13 @@ Steps 1 to 3 are the published approach professional syndicates use. The edge co
 
 | Source | What it gives | Cost | When |
 |---|---|---|---|
-| Betfair monthly price files | Odds, BSP, matched volumes, AU/NZ from Jan 2023 | Free | Phase 1 |
+| Betfair monthly price files | Odds, BSP, matched volumes, AU/NZ from Jan 2020 (confirmed) | Free | Phase 1 |
 | Punting Form | Form, sectional times, ratings | Paid | Phase 4 |
 | Racing Australia | Fields, results, scratchings, gear, barrier trials, basic breeding | Free, but check the terms on scraping | Later |
 | Racing NSW / Racing Victoria | Stewards' reports, track ratings, rail positions | Free | Later |
 | Bureau of Meteorology | Rainfall | Free | Later |
 
-**To confirm in Phase 0:** the exact format of the Betfair files (CSV or compressed JSON), and whether they include prices from before the jump as well as BSP.
+**Confirmed in Phase 0:** plain CSV files from `betfair-datascientists.github.io/data/dataListing/`, one row per runner. They have BSP, matched prices before and during the race, and the best back and lay prices at the scheduled start. They do **not** have prices at set times before the jump (say 30 or 10 minutes out); for that, Betfair sells historical stream data at `historicdata.betfair.com`.
 
 ## Code layout (proposed)
 
@@ -78,7 +78,7 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 
 ### Phase 1: Load the price data
 - **Goal:** turn the Betfair monthly files into our own clean race and runner store.
-- **Must have:** `dawg load` reads every month from Jan 2023; handles scratchings and dead heats; prints counts of races and runners per month.
+- **Must have:** `dawg load` reads every month from Jan 2020; handles scratchings and dead heats; prints counts of races and runners per month.
 - **Nice to have:** a quick report of races with missing or strange prices.
 - **Would be cool:** loading the full history in under a minute.
 - **Future:** loading new months automatically.
@@ -175,9 +175,23 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 
 ## Progress
 
-- **Done (cloud):** Go project set up; win chances, market chances and overround, weight fitting, blending, value check, Kelly staking, log-loss, beat-BSP check and profit with commission, all with tests; `dawg demo` walks a made-up race through every step.
-- **Blocked:** downloading Betfair price files, because this cloud session's network doesn't allow Betfair's sites yet.
-- **Needs your PC:** installing Go there, when you want to run it at home.
+### Done (in the cloud)
+- **Phase 0:** Go project set up. Betfair files located, downloaded (Jan 2020 to Nov 2026, 120 MB) and inspected.
+- **Phase 1:** `dawg load` reads all 83 months into `data/races.gob` in about 12 seconds: **134,413 races, 1.32 million runners.** Two file quirks handled: a byte-order mark at the start of the 2023 files, and April 2025 using D/MM/YYYY dates and 12-hour times. 459 dead heats, 393 runners with no BSP, and about 2% of races whose BSP chances add up outside 95 to 110% (to look into).
+- **Phase 2:** testing tools built and checked by hand calculations in tests: log-loss, beat-BSP, profit with commission; plus win chances, weight fitting, blending and Kelly staking.
+- **Phase 3:** `dawg baseline` scores the market on everything before the locked period (124,308 races).
+
+### What Phase 3 showed
+- **BSP is very hard to beat.** Its log-loss is 1.799, against 2.249 for "every horse equal". A model must get below 1.799 to add anything.
+- **There's no free favourite-longshot bias.** Once the market margin is removed, BSP chances match how often horses actually win to within about 0.2 percentage points at every price range. No simple "back favourites" or "lay long shots" edge exists here.
+- **The best back price at the scheduled start was on average 2.1% shorter than BSP,** and longer than BSP only 37% of the time. Taking the price at the scheduled start is usually worse than taking BSP. In live betting, that makes "take BSP" a strong default, with an early price taken only when it's clearly better.
+- NSW and VIC alone look the same (log-loss 1.786 on 57,380 races).
+
+### Not done yet
+- Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
+- Phase 4 onwards needs Punting Form data.
+- Pushing to GitHub: the Claude GitHub App needs installing on the repo.
+- Running on your PC: install Go 1.24 or newer, then `go run ./cmd/dawg load` after downloading the files into `data/raw/`.
 
 ## Open decisions
 

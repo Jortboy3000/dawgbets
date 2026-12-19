@@ -259,6 +259,13 @@ Step A alone is too slow: about 1,700 city races a year, so it would take years 
 - **Per horse in a city race, money matched at BSP (median):** favourites (under 3.0) $19k, 3.0 to 6.0 $9k, 6.0 to 11 $5k, 11 to 21 $3k, 21 and over $1.2k. In quiet races (1 in 10) it's about a third of that.
 - **What it means for stakes:** if one bet stays under about 5% of a horse's BSP money (a rule of thumb, to be checked in live testing), typical city bets can be $150 to $450 on horses between 3.0 and 21, and $60 on long shots. That's plenty for a starting bank. Country and NZ races are much thinner, which is another reason to bet only city races.
 
+### Live data logger built (`dawg collect`, Phase 4 step A)
+- Logs in to the Betfair API with your username, password and free delayed app key, from environment variables (never saved in the repo).
+- Every 5 minutes it lists Australian win markets starting in the next 2 hours and keeps the NSW/VIC city races. For each it saves the runner details once, prices (best 3 back and lay, last traded, projected SP) 60, 30, 10, 5 and 1 minutes before the scheduled start, and the result and BSP afterwards, in `data/collect/<date>.jsonl`.
+- `dawg collect -check` shows which runner details Betfair fills in for Australian races, which we don't know yet.
+- Tested against a fake Betfair built from the formats in Betfair's docs: login, errors, an expired session (logs in once more), each mark saved exactly once, late starts, and one file per day. **Not yet run against the real Betfair.**
+- With the free delayed key, prices lag by up to 3 minutes and there's no matched volume. Betfair may also add a delay to a live key that reads data without betting.
+
 ### Not done yet
 - Phase 1 spot-check of 3 races against Betfair's website (the site isn't reachable from the cloud; easy to do by hand).
 - Phase 4 onwards needs form data: see "Next data: the plan".

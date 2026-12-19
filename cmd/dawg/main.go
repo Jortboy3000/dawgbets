@@ -41,6 +41,8 @@ func main() {
 		run(explain(os.Args[2:]))
 	case "scope":
 		run(scope(os.Args[2:]))
+	case "collect":
+		run(collect(os.Args[2:]))
 	case "moves":
 		run(moves(os.Args[2:]))
 	default:
@@ -61,7 +63,8 @@ commands:
   train      fit the form model and blend, and test them
   explain    show why the model rates each horse as it does, for one race
   scope      how many races there are, and how much money is matched in them
-  moves      read Betfair historical stream files: prices before the jump`)
+  moves      read Betfair historical stream files: prices before the jump
+  collect    save runner details and prices for upcoming races from the Betfair API`)
 }
 
 func run(err error) {

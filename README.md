@@ -102,6 +102,58 @@ It writes `data/moves.csv`, with each horse's last traded price 60, 30, 10, 5
 and 1 minutes before the scheduled start. Then it compares those prices with
 BSP: how far they sit from BSP, and how well they predict winners.
 
+## Collecting live data (run on your PC)
+
+`dawg collect` saves Betfair's runner details (barrier, jockey, trainer,
+weight, recent form) and prices for upcoming NSW and VIC city races, every day
+it runs. It only reads; it never places bets. Betfair only allows logins from
+Australia, NZ, the UK, Ireland and Finland, so it runs on your PC.
+
+**1. Get a free app key (once).** Log in at <https://www.betfair.com.au> in
+your browser, then, in the same browser, open the
+[accounts visualiser](https://apps.betfair.com.au/visualisers/api-ng-account-operations/).
+Choose `createDeveloperAppKeys`, type an app name (unique, and not your
+username or email), and press Execute. Copy the key marked **1.0-Delay**. If it says you
+already have a key, run `getDeveloperAppKeys` instead. Betfair's own guide:
+<https://betfair-datascientists.github.io/api/apiappkey/>.
+The delayed key is free; its prices lag by 1 to 180 seconds and it shows no
+matched volume. That is fine for building a record; betting needs the live
+key later.
+
+**2. Save your details (once).** In PowerShell, with your own values:
+
+```powershell
+setx BF_USERNAME "your-betfair-username"
+setx BF_PASSWORD "your-betfair-password"
+setx BF_APP_KEY "your-delayed-app-key"
+```
+
+Then open a new PowerShell window. These stay on your PC and never go into
+the repo. Don't paste them into chats or screenshots.
+
+**3. Check what Betfair fills in:**
+
+```powershell
+.\dawg.exe collect -check
+```
+
+It lists today's Australian races, shows what share of runners have each
+detail (barrier, jockey and so on), and prints one city race as an example.
+
+**4. Collect:**
+
+```powershell
+.\dawg.exe collect
+```
+
+Leave the window open on race days; press Ctrl+C to stop. Every 5 minutes it
+looks for races starting in the next 2 hours. For each city race it saves
+the race and runner details once, the prices 60, 30, 10, 5 and 1 minutes
+before the scheduled start, and the result and BSP afterwards. Everything goes
+into `data/collect/<date>.jsonl`, one record per line. If the PC sleeps
+through a mark it skips it and carries on. `-all` collects every Australian
+race; `-marks 30,5` changes the times.
+
 ## Layout
 
 | Folder | What it does |
@@ -112,6 +164,7 @@ BSP: how far they sit from BSP, and how well they predict winners.
 | `internal/eval/` | Log-loss, beat-BSP check, profit with commission |
 | `internal/betfair/` | Reads Betfair's monthly price files |
 | `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
+| `internal/bfapi/` | Betfair API client: log in, keep the session alive, read markets (never bets) |
 | `internal/stream/` | Reads Betfair's historical stream files (.tar, .bz2) |
 | `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |
 | `internal/store/` | Groups runners into races; saves and loads them; the locked test period |

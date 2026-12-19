@@ -205,6 +205,7 @@ Time limits are first guesses, based on part-time evening work. We'll adjust the
 - **Free "Basic" tier:** the last traded price every minute, no volumes, for every Australian race since 2016. Needs a Betfair account login; you "buy" each month at $0. Files are TAR archives of compressed JSON stream messages, all readable with Go's standard library.
 - **Paid tiers:** "Advanced" (prices and volumes every second, top 3 prices) and "Pro" (every 50 ms, full ladder). Australian customers ask automation@betfair.com.au about Pro.
 - **Blocked from the cloud:** Betfair refuses connections from the cloud machine's US location. Downloading this data, and later live betting through the Betfair API, must run from your PC in Australia.
+- **Reader built and tested:** `dawg moves` reads the .tar downloads (or single market files) and writes each horse's last traded price 60, 30, 10, 5 and 1 minutes before the scheduled start. It ignores prices traded after the jump and records scratchings and late jumps. Then it compares those prices with BSP. Tested on made-up files in Betfair's published format; **not yet run on a real download.**
 - **Why it's worth it:** traded prices at set times (60, 30, 10, 5, 1 minutes before the jump) fix the "could you really get that price?" problem, since a traded price means money was matched there. Price moves (horses firming or drifting) are also a candidate edge to test.
 
 ### Not done yet

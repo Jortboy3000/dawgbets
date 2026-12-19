@@ -7,6 +7,7 @@
 //	dawg baseline   score the market itself (Phase 3)
 //	dawg ratings    test Betfair's free Kash ratings against the market
 //	dawg train      fit the form model and blend, and test them
+//	dawg moves      read Betfair historical stream files: prices before the jump
 //
 // More commands (load, train, backtest, explain, live) arrive with later phases.
 package main
@@ -32,6 +33,8 @@ func main() {
 		run(ratingsTest(os.Args[2:]))
 	case "train":
 		run(train(os.Args[2:]))
+	case "moves":
+		run(moves(os.Args[2:]))
 	default:
 		usage()
 		os.Exit(2)
@@ -46,7 +49,8 @@ commands:
   load       read the Betfair price files into data/races.gob
   baseline   score the market itself (Phase 3)
   ratings    test Betfair's free Kash ratings against the market
-  train      fit the form model and blend, and test them`)
+  train      fit the form model and blend, and test them
+  moves      read Betfair historical stream files: prices before the jump`)
 }
 
 func run(err error) {

@@ -42,6 +42,28 @@ June 2025 to May 2026, and saves the model to `data/model.json`.
 go test ./...
 ```
 
+## Price movements before the jump (run on your PC)
+
+Betfair blocks its historical data site from outside Australia, so this part
+runs on your own computer.
+
+1. Install Go 1.24 or newer from <https://go.dev/dl/>, and clone this repo.
+2. Download the price CSVs into `data/raw/` and run `go run ./cmd/dawg load`
+   (see above).
+3. Log in at <https://historicdata.betfair.com> with your Betfair account.
+   Choose the free **Basic** plan, horse racing, Australia, win markets, and a
+   month you also have in `data/raw/`. "Buy" it at $0 and download the
+   `.tar` file into `data/stream/`. Start with one month: the files are large.
+4. Run:
+
+```bash
+go run ./cmd/dawg moves
+```
+
+It writes `data/moves.csv`, with each horse's last traded price 60, 30, 10, 5
+and 1 minutes before the scheduled start. Then it compares those prices with
+BSP: how far they sit from BSP, and how well they predict winners.
+
 ## Layout
 
 | Folder | What it does |
@@ -52,5 +74,6 @@ go test ./...
 | `internal/eval/` | Log-loss, beat-BSP check, profit with commission |
 | `internal/betfair/` | Reads Betfair's monthly price files |
 | `internal/form/` | Builds each horse's form from its earlier runs; rescales features |
+| `internal/stream/` | Reads Betfair's historical stream files (.tar, .bz2) |
 | `internal/ratings/` | Reads outside model ratings (Betfair's Kash model) |
 | `internal/store/` | Groups runners into races; saves and loads them; the locked test period |
